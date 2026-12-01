@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Auto Attacks Simulation — ISEP</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <h1>🛡️ Auto Attacks Simulation</h1>
+    <p>Outil d'analyse automatique de vulnérabilités — Projet Sécurité Logicielle ISEP 2026-2027</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <label for="target">Adresse de la cible (IP ou host)</label>
+      <input id="target" type="text" placeholder="127.0.0.1" value="127.0.0.1">
+
+      <p class="label">Modules d'attaque</p>
+      <div id="modules">
+        {% for m in modules %}
+        <label class="module">
+          <input type="checkbox" value="{{ m.name }}" checked>
+          <span><strong>{{ m.name }}</strong><br><small>{{ m.description }}</small></span>
+        </label>
+        {% endfor %}
+      </div>
+
+      <button id="launch">Lancer l'analyse</button>
+      <p id="status"></p>
+    </section>
+
+    <section id="results" class="panel hidden">
+      <div id="report-links"></div>
+      <div id="findings"></div>
+    </section>
+  </main>
+
+  <script>
+    const SEV_COLOR = {
+      critical:'#7f1d1d', high:'#b91c1c', medium:'#c2410c', low:'#a16207', info:'#1e40af'
+    };
+
+    document.getElementById('launch').addEventListener('click', async () => {
+      const target = document.getElementById('target').value.trim();
+      const modules = [...document.querySelectorAll('#modules input:checked')].map(c => c.value);
+      const status = document.getElementById('status');
+
+      if (!target) { status.textContent = 'Entrez une adresse cible.'; return; }
+      if (!modules.length) { status.textContent = 'Sélectionnez au moins un module.'; return; }
+
+      status.textContent = 'Analyse en cours…';
+      document.getElementById('launch').disabled = true;
+
+      try {
+        const resp = await fetch('/scan', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ target, modules, options:{} })
+        });
+        const data = await resp.json();
+        if (data.error) { status.textContent = 'Erreur : ' + data.error; return; }
+        render(data);
+        status.textContent = 'Analyse terminée.';
+      } catch (e) {
+        status.textContent = 'Erreur réseau : ' + e.message;
+      } finally {
+        document.getElementById('launch').disabled = false;
+      }
+    });
+
+    function render(data) {
+      document.getElementById('results').classList.remove('hidden');
+      document.getElementById('report-links').innerHTML =
+        `<a href="/reports/${data.report_html}" target="_blank">📄 Rapport HTML</a>
+         &nbsp;·&nbsp;
+         <a href="/reports/${data.report_json}" target="_blank">⬇️ JSON</a>`;
+
+      const container = document.getElementById('findings');
+      container.innerHTML = '';
+      data.results.forEach(mod => {
+        const block = document.createElement('div');
+        block.className = 'module-result';
+        let inner = `<h3>${mod.module_name}</h3>`;
+        if (mod.error) {
+          inner += `<p class="err">Erreur : ${mod.error}</p>`;
+        } else if (!mod.findings.length) {
+          inner += `<p class="ok">Rien à signaler.</p>`;
+        } else {
+          mod.findings.forEach(f => {
+            const c = SEV_COLOR[f.severity] || '#333';
+            inner += `<div class="finding" style="border-left-color:${c}">
+              <span class="sev" style="color:${c}">${f.severity.toUpperCase()}</span>
+              <strong>${f.title}</strong>
+              ${f.description ? `<p>${f.description}</p>` : ''}
+              ${f.evidence ? `<pre>${f.evidence}</pre>` : ''}
+            </div>`;
+          });
+        }
+        block.innerHTML = inner;
+        container.appendChild(block);
+      });
+    }
+  </script>
+</body>
+</html>

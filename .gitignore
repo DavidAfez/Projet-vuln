@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+reports/*.html
+reports/*.json
+.venv/
+.idea/
+.vscode/

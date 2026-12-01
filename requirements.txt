@@ -1,0 +1,3 @@
+# Dépendances minimales. Tout le reste (sockets, threads, HTTP) est dans la
+# bibliothèque standard Python -> cohérent avec la contrainte "sans outils externes".
+Flask>=3.0
