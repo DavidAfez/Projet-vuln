@@ -91,3 +91,24 @@ def test_parse_forms_and_links():
     assert "/x" in p.links
     assert p.forms[0]["action"] == "/login"
     assert {i["name"] for i in p.forms[0]["inputs"]} == {"user", "pass", "csrf"}
+
+
+def _vscan(*items):
+    """items = (vuln_id, cvss, severity)"""
+    return {"results": [{"module_name": "m", "findings": [
+        {"vuln_id": v, "cvss": c, "severity": s, "owasp": "A02", "stride": "I", "cia": "C",
+         "title": v} for v, c, s in items]}]}
+
+
+def test_risk_duplicates_count_once():
+    one = risk.compute(_vscan(("missing_header", 3.1, "low")))["score"]
+    many = risk.compute(_vscan(*[("missing_header", 3.1, "low")] * 20))["score"]
+    assert one == many
+
+
+def test_risk_one_sqli_outweighs_many_config_issues():
+    config = risk.compute(_vscan(("missing_header", 3.1, "low"), ("missing_csp", 4.3, "medium"),
+                                 ("info_disclosure", 3.7, "low"), ("trace_enabled", 3.7, "low"),
+                                 ("insecure_cookie", 5.4, "medium")))["score"]
+    sqli = risk.compute(_vscan(("sqli", 9.8, "critical")))["score"]
+    assert sqli > config

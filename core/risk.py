@@ -8,6 +8,10 @@ Modèle (simple et justifiable à l'oral) :
 
         P = 1 - Π (1 - p_i)
 
+  Les failles sont d'abord regroupées par cause racine (vuln_id) : la même
+  faille répétée sur plusieurs pages compte une seule fois (on garde le p_i
+  le plus élevé du groupe).
+
   Score = 100 x P. Propriétés intéressantes :
     - une seule faille critique suffit à faire monter fortement le score
     - empiler des failles mineures augmente le score, mais avec un rendement
@@ -51,8 +55,27 @@ def all_findings(scan_data: dict):
             yield module["module_name"], f
 
 
+def root_cause_probas(scan_data: dict) -> dict:
+    """
+    Regroupe les failles par CAUSE RACINE (vuln_id) et garde la probabilité
+    maximale de chaque groupe. Une même erreur de configuration répétée sur
+    20 pages (ex. en-tête manquant) ne compte qu'une fois : sinon le score
+    mesurerait la taille du site plutôt que son niveau de risque.
+    """
+    groups = {}
+    for _, f in all_findings(scan_data):
+        p = _proba(f)
+        if p <= 0:
+            continue
+        key = f.get("vuln_id") or f.get("title", "")
+        groups[key] = max(groups.get(key, 0.0), p)
+    return groups
+
+
 def compute(scan_data: dict) -> dict:
     remaining = 1.0
+    for p in root_cause_probas(scan_data).values():
+        remaining *= (1 - p)
     by_sev = {k: 0 for k in SEV_RANK}
     by_owasp = {k: {"name": v, "count": 0, "max": "none"} for k, v in OWASP_2025.items()}
     by_stride = {k: 0 for k in STRIDE}
@@ -62,7 +85,7 @@ def compute(scan_data: dict) -> dict:
     for module_name, f in all_findings(scan_data):
         sev = f.get("severity", "info")
         by_sev[sev] = by_sev.get(sev, 0) + 1
-        remaining *= (1 - _proba(f))
+
         if sev == "info":
             continue
         ow = f.get("owasp")

@@ -217,6 +217,11 @@ probabilité qu'**au moins une** soit exploitée vaut :
 P = 1 − Π (1 − p_i)        Score = 100 × P
 ```
 
+Avant le calcul, les failles sont **regroupées par cause racine** (`vuln_id`) et on
+garde le `p_i` maximal de chaque groupe : un en-tête manquant sur 20 pages est *une*
+erreur de configuration, pas 20. Sans ce regroupement, le score mesurerait la taille du
+site au lieu de son niveau de risque (testé dans `tests/test_unit.py`).
+
 Propriétés voulues : une seule faille critique fait bondir le score ; empiler des
 failles mineures augmente le score mais avec rendement décroissant (10 en-têtes
 manquants ≠ 1 injection SQL) ; le score reste borné [0 ; 100]. On en déduit une note
