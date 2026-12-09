@@ -92,13 +92,14 @@ class PortScanner(AttackModule):
             code = sock.connect_ex((target, port))
             return port, (code == 0)
 
-    def _grab_banner(self, target: str, port: int, timeout: float) -> str:
+    def _grab_banner(self, target: str, port: int, timeout: float, host: str = None) -> str:
         """
         'Banner grabbing' : certains services envoient une bannière dès la
         connexion (SSH, FTP, SMTP). Sinon on envoie une sonde HTTP, puis une
         sonde Redis : la réponse trahit le protocole et souvent la version.
         """
-        probes = [b"", b"HEAD / HTTP/1.0\r\nHost: %s\r\n\r\n" % target.encode(),
+        host_header = (host or target).encode()
+        probes = [b"", b"HEAD / HTTP/1.0\r\nHost: %s\r\n\r\n" % host_header,
                   b"PING\r\nINFO\r\n"]
         last = ""
         for probe in probes:
@@ -190,7 +191,7 @@ class PortScanner(AttackModule):
 
         # Bannières en parallèle aussi
         with ThreadPoolExecutor(max_workers=20) as pool:
-            banners = dict(zip(open_ports, pool.map(lambda p: self._grab_banner(target, p, timeout), open_ports)))
+            banners = dict(zip(open_ports, pool.map(lambda p: self._grab_banner(target, p, timeout, ctx.hostname), open_ports)))
 
         for port in open_ports:
             banner = banners.get(port, "")
