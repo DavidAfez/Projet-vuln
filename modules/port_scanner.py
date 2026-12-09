@@ -227,6 +227,8 @@ class PortScanner(AttackModule):
 
             # Détection de version vulnérable
             for v in vulndb.lookup(banner):
+                # mémorisé pour que web_recon ne rapporte pas deux fois la même CVE
+                ctx.data.setdefault("cve_seen", set()).add((v["cve"], v["product"], str(port)))
                 sev = Severity(v["severity"])
                 kind = "vulnerable_component" if v["cve"] != "EOL" else "outdated_component"
                 label = f"vulnérable ({v['cve']})" if v["cve"] != "EOL" else "obsolète (fin de support)"
