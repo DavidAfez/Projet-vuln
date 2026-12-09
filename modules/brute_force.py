@@ -100,14 +100,37 @@ class BruteForce(AttackModule):
         r_elapsed = time.perf_counter() - t
         return r, r_elapsed
 
+    @staticmethod
+    def _set_session(r):
+        """Un cookie de SESSION a-t-il été posé (hors cookie CSRF) ?"""
+        for raw in r.header_all("set-cookie"):
+            name = raw.split("=", 1)[0].strip().lower()
+            if CSRF_NAMES.search(name):
+                continue
+            if "session" in name or "sess" in name or "auth" in name or "token" in name:
+                return raw.split("=", 1)[1].split(";")[0] if "=" in raw else "1"
+        return None
+
     def _is_success(self, r, fail_ref):
-        if r.status in (301, 302, 303) and r.header("location") and not FAIL_WORDS.search(r.text):
+        """
+        Succès = la réponse DIFFÈRE de l'échec de référence. On compare toujours
+        à fail_ref pour éviter les faux positifs : beaucoup d'applications posent
+        un cookie de session et/ou redirigent même quand le login échoue.
+        """
+        # 1) redirection : succès si la destination diffère de celle de l'échec
+        if r.status in (301, 302, 303) and r.header("location"):
+            if fail_ref.status not in (301, 302, 303):
+                return not FAIL_WORDS.search(r.text)
+            return r.header("location") != fail_ref.header("location")
+        # 2) cookie de session posé seulement en cas de succès (pas sur l'échec)
+        sess, fail_sess = self._set_session(r), self._set_session(fail_ref)
+        if sess and sess != fail_sess and fail_sess is None:
             return True
-        if "sessionid" in r.header("set-cookie", "").lower() or "session=" in r.header("set-cookie", "").lower():
+        # 3) code HTTP distinct de l'échec
+        if r.status == 200 and fail_ref.status not in (200, 0) and not FAIL_WORDS.search(r.text):
             return True
-        if r.status == 200 and fail_ref.status != 200:
-            return True
-        if r.status == fail_ref.status and not FAIL_WORDS.search(r.text) and SUCCESS_WORDS.search(r.text) \
+        # 4) marqueur de succès présent ici et absent de l'échec
+        if not FAIL_WORDS.search(r.text) and SUCCESS_WORDS.search(r.text) \
                 and not SUCCESS_WORDS.search(fail_ref.text):
             return True
         return False

@@ -112,3 +112,35 @@ def test_risk_one_sqli_outweighs_many_config_issues():
                                  ("insecure_cookie", 5.4, "medium")))["score"]
     sqli = risk.compute(_vscan(("sqli", 9.8, "critical")))["score"]
     assert sqli > config
+
+
+# ---- brute force : pas de faux positif de connexion ----
+class _FakeResp:
+    def __init__(self, status=200, location="", set_cookie=None, body=""):
+        self.status = status
+        self._loc = location
+        self._sc = set_cookie or []
+        self.raw = body.encode()
+    @property
+    def text(self): return self.raw.decode()
+    def header(self, name, default=""):
+        return self._loc if name.lower() == "location" else default
+    def header_all(self, name):
+        return self._sc if name.lower() == "set-cookie" else []
+
+
+def test_bruteforce_no_falsepositive_when_session_always_set():
+    from modules.brute_force import BruteForce
+    bf = BruteForce()
+    # l'app pose un cookie de session ET renvoie "Login failed" sur CHAQUE essai
+    fail = _FakeResp(200, set_cookie=["session=abc; Path=/"], body="Login failed: invalid")
+    attempt = _FakeResp(200, set_cookie=["session=def; Path=/"], body="Login failed: invalid")
+    assert bf._is_success(attempt, fail) is False
+
+
+def test_bruteforce_detects_real_login_redirect():
+    from modules.brute_force import BruteForce
+    bf = BruteForce()
+    fail = _FakeResp(302, location="/login?error=1")
+    good = _FakeResp(302, location="/dashboard", set_cookie=["session=xyz"])
+    assert bf._is_success(good, fail) is True
