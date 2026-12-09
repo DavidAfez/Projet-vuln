@@ -24,7 +24,8 @@ from core.module_base import AttackModule, Severity
 from core.taxonomy import vuln, info
 from core import vulndb
 
-SECRET_RE = re.compile(r"(passw(or)?d|secret|api[_-]?key|token|access[_-]?key|private)\s*[=:]\s*\S+", re.I)
+SECRET_RE = re.compile(r"(passw(or)?d|secret|api[_-]?key|token|access[_-]?key|private)\s*[=:]\s*\S+"
+                       r"|://[^/\s:@]+:[^@\s]+@", re.I)   # identifiants dans une URL
 
 
 class WebRecon(AttackModule):
