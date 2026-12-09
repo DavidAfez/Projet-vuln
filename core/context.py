@@ -184,8 +184,10 @@ def crawl(base: str, client: HttpClient, max_pages=60, log=None, seeds=None) -> 
 # Contexte de scan
 # --------------------------------------------------------------------------
 class ScanContext:
-    def __init__(self, target: str, log_callback=None, excluded_ports=None):
+    def __init__(self, target: str, log_callback=None, excluded_ports=None, hostname=None):
         self.target = target
+        # nom d'hôte d'origine (avant résolution DNS), utile pour TLS/SNI et Host:
+        self.hostname = hostname or target
         self.lock = threading.RLock()
         self.log_callback = log_callback
         self.open_ports = []           # [int]

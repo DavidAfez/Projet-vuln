@@ -108,7 +108,14 @@ class Engine:
                   "time": datetime.now().strftime("%H:%M:%S")})
 
         ip = resolve_target(target)
-        ctx = context or ScanContext(ip, log_callback=log)
+        clean_host = target.strip()
+        for pfx in ("http://", "https://"):
+            if clean_host.startswith(pfx):
+                clean_host = clean_host[len(pfx):]
+        clean_host = clean_host.split("/")[0].split(":")[0]
+        ctx = context or ScanContext(ip, log_callback=log, hostname=clean_host)
+        if context is not None and context.hostname == context.target:
+            context.hostname = clean_host
         ctx.log_callback = ctx.log_callback or log
         if ip.startswith("127.") or target in LOCAL_NAMES:
             ctx.excluded_ports |= self.self_ports
