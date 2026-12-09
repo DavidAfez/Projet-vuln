@@ -129,20 +129,41 @@ en JSON et en HTML avec le score de risque.
 
 ## Où on en est
 
-Le gros du moteur et des modules d'attaque est en place. Ce qui reste à finir, pour se
-répartir :
+Le moteur et les sept modules d'attaque tournent de bout en bout. Sur la cible de
+démonstration, un scan complet remonte ~70 vulnérabilités et couvre 9 des 10 catégories
+OWASP 2025, avec un score de risque de 100/100.
 
-- Finir et fiabiliser les modules déjà commencés (il y a encore des cas à couvrir).
-- La GUI : affichage de la progression en temps réel pendant le scan, options par module.
-- L'export du rapport en PDF.
-- Des tests automatisés qui vérifient que chaque module marche (notre angle QA, et personne
-  d'autre ne le fera).
-- Un module d'audit TLS/SSL (certificat expiré, version obsolète, chiffrement faible) qui
-  manque encore.
-- Le rapport écrit et les slides de soutenance.
+Ce qui est fait :
 
-Pour la répartition on en parle sur le groupe, mais l'idée est que chacun prenne un de ces
-morceaux pour que l'historique Git montre une vraie contribution de tout le monde.
+- Les 7 modules : scan de ports (TCP/UDP, détection de version, CVE), reconnaissance web
+  (crawl + fichiers sensibles), injections (SQLi avec extraction de données, XSS, OS, SSTI,
+  path traversal, XXE), OWASP config/accès (IDOR, JWT, CORS, logique métier...), brute force
+  (rate limiting, énumération, cassage de hash), audit TLS/SSL, et DoS (flood + Slowloris).
+- L'enchaînement d'attaques et le score de risque global.
+- La GUI avec progression en temps réel (SSE), console live, filtres par gravité.
+- Le rapport HTML (jauge de score, grille OWASP, graphes STRIDE/CIA) avec export PDF.
+- Une suite de tests automatisés (`pytest`, 17 tests) qui vérifie chaque module contre la
+  cible — notre garde-fou QA.
+
+Ce qui reste :
+
+- Enrichir la cible et la base de CVE au fil des besoins.
+- Le rapport écrit et les slides de soutenance (chacun détaille une vulnérabilité qu'il a
+  implémentée).
+- Relire et durcir les cas limites de chaque module.
+
+Pour la répartition on en parle sur le groupe, l'idée restant que chacun s'approprie un
+module pour que l'historique Git montre une vraie contribution de tout le monde.
+
+## Tester
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+Les tests démarrent la cible tout seuls et vérifient que chaque module trouve bien ses
+vulnérabilités.
 
 ## Règles Git
 
