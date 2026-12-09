@@ -330,6 +330,9 @@ class InjectionScanner(AttackModule):
         for f in self.ctx.get_sitemap(base, client).forms:
             if f["method"] == "post":
                 candidates.add(f["url"])
+        # endpoints XML courants, pour rester efficace même sans web_recon en amont
+        for path in ("/api/stock", "/api/xml", "/xml", "/soap", "/api/import", "/upload"):
+            candidates.add(base + path)
         for url in sorted(c for c in candidates if c.startswith(base)):
             for body in XXE_BODIES:
                 r = client.post(url, data=body, headers={"Content-Type": "application/xml"})

@@ -1,0 +1,4 @@
+# Dépendances de développement (tests). Non requises pour faire tourner l'outil.
+#   python -m pip install -r requirements-dev.txt
+#   python -m pytest -q
+pytest>=8.0

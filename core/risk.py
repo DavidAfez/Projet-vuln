@@ -94,6 +94,6 @@ def compute(scan_data: dict) -> dict:
         "by_stride": {f"{k} - {STRIDE[k]}": v for k, v in by_stride.items()},
         "by_cia": by_cia,
         "vulnerabilities": sum(v for k, v in by_sev.items() if k != "info"),
-        "top": [{"module": m, "title": f["title"], "severity": f["severity"],
+        "top": [{"module": m, "title": f.get("title", ""), "severity": f.get("severity", "info"),
                  "cvss": f.get("cvss", 0)} for _, _, _, m, f in ranked[:10]],
     }
