@@ -179,11 +179,12 @@ class BruteForce(AttackModule):
         likely = [u.strip() for u in options.get("usernames", "admin,alice,user,root,test").split(",")][:5]
 
         def signature(text):
-            # normalise : on enlève le HTML et on garde la phrase d'erreur,
-            # en neutralisant le nom d'utilisateur réinjecté
-            t = re.sub(r"<[^>]+>", " ", text).lower()
-            t = re.sub(r"\s+", " ", t).strip()
-            return t[:120]
+            # normalise : HTML retiré, et on isole la phrase qui contient le
+            # marqueur d'échec (« login failed: unknown user » vs
+            # « ...incorrect password »), ailleurs que dans le menu/nav.
+            t = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text)).strip().lower()
+            m = re.search(r"[^.?!]*\b(fail|incorrect|invalid|unknown|inconnu|wrong|refus|denied|erreur)\b[^.?!]*", t)
+            return m.group(0).strip() if m else t[:120]
 
         samples = {}
         for u in ["aas_definitely_not_a_user_12345"] + likely:
