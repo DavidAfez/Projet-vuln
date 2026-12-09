@@ -2,23 +2,24 @@
 
 Projet 1 du module Sécurité Logicielle (ISEP, 2026-2027). Soutenance mi-janvier 2027.
 
-L'outil prend l'IP d'une cible et lance dessus une série d'attaques pour trouver
-des vulnérabilités web et réseau, puis sort un rapport. Il y a une interface web
-pour piloter tout ça.
+L'outil prend l'IP d'une cible et lance dessus une série d'attaques pour trouver des
+vulnérabilités web et réseau, puis sort un rapport. Il y a une interface web pour piloter
+tout ça.
 
 Le point à garder en tête : le sujet interdit nmap, hydra, sqlmap et compagnie. On
-réimplémente les attaques nous-mêmes (sockets, requêtes HTTP, threads). C'est le but
-de l'exercice, et c'est ce sur quoi on sera noté.
+réimplémente les attaques nous-mêmes (sockets, requêtes HTTP, threads). C'est le but de
+l'exercice, et c'est ce sur quoi on sera noté.
 
-On a aussi prévu deux choses pour sortir du lot par rapport aux autres groupes : un
-score de risque global calculé à partir des failles trouvées, et un enchaînement
-d'attaques (par exemple le brute force récupère un mot de passe, et l'outil s'en sert
-pour se connecter et tester les pages protégées).
+Deux choses nous démarquent des autres groupes, et elles sont déjà en place : un score de
+risque global (une probabilité de compromission calculée à partir des failles trouvées) et
+un enchaînement d'attaques, où un module réutilise ce qu'un autre a trouvé. Par exemple le
+brute force casse un login, et l'outil se reconnecte avec pour tester les pages protégées
+derrière.
 
 ## Installation (Windows)
 
-On a perdu pas mal de temps sur la config au début, donc autant vous éviter les
-mêmes galères.
+On a perdu pas mal de temps sur la config au début, donc autant vous éviter les mêmes
+galères.
 
 Git, si vous ne l'avez pas :
 
@@ -32,26 +33,24 @@ Python :
 winget install --id Python.Python.3.12 -e --source winget
 ```
 
-Après chaque installation, fermez complètement VS Code et rouvrez-le. Si vous fermez
-juste l'onglet du terminal ça ne suffit pas, il garde l'ancienne config et ne voit
-pas le nouveau programme.
+Après chaque installation, fermez complètement VS Code et rouvrez-le. Fermer juste l'onglet
+du terminal ne suffit pas, il garde l'ancienne config et ne voit pas le nouveau programme.
 
-Si après ça `git` ou `python` renvoie toujours "not recognized", c'est un problème de
-PATH classique sous Windows. Le plus propre est de redémarrer le PC une fois, ça règle
-le problème définitivement. Si vous voulez continuer sans redémarrer tout de suite,
-collez cette ligne au début de chaque terminal :
+Si après ça `git` ou `python` renvoie toujours "not recognized", c'est un problème de PATH
+classique sous Windows. Le plus propre est de redémarrer le PC une fois, ça règle le
+problème définitivement. Pour continuer sans redémarrer tout de suite, collez cette ligne
+au début de chaque terminal :
 
 ```powershell
 $env:Path = "$env:LOCALAPPDATA\Programs\Python\Python312;$env:LOCALAPPDATA\Programs\Python\Python312\Scripts;C:\Program Files\Git\cmd;" + $env:Path
 ```
 
-Un cas particulier : si `python` vous ouvre le Microsoft Store au lieu de lancer
-Python, c'est l'alias d'exécution de Windows. La ligne ci-dessus le contourne (elle met
-le vrai Python en premier dans le PATH). Sinon vous pouvez le désactiver dans
+Si `python` vous ouvre le Microsoft Store au lieu de lancer Python, c'est l'alias
+d'exécution de Windows. La ligne ci-dessus le contourne. Sinon, désactivez-le dans
 Paramètres > Applications > Alias d'exécution d'application.
 
 Une fois Git et Python en place, on récupère le projet et on installe Flask (la seule
-dépendance) :
+dépendance, tout le reste est codé à la main) :
 
 ```powershell
 git clone https://github.com/TaysD200/auto-attacks-sim.git
@@ -61,73 +60,89 @@ python -m pip install -r requirements.txt
 
 ## Lancer le projet
 
-Il faut deux terminaux qui tournent en parallèle.
+Il faut deux terminaux en parallèle.
 
-Dans le premier, la cible vulnérable, c'est-à-dire l'appli qu'on attaque pour tester
-sans taper sur une vraie machine :
+Le premier lance la cible vulnérable, VulnShop, c'est-à-dire l'appli qu'on attaque pour
+tester sans taper sur une vraie machine :
 
 ```powershell
 python test_target/vulnerable_app.py
 ```
 
-Elle affiche `Running on http://127.0.0.1:5000`. Laissez-la tourner.
+Elle tourne sur http://127.0.0.1:5000. Laissez-la ouverte.
 
-Dans le second, l'interface :
+Le second lance l'interface :
 
 ```powershell
 python run.py
 ```
 
-Elle tourne sur http://127.0.0.1:8000. Ouvrez cette adresse dans le navigateur,
-saisissez `127.0.0.1`, cochez les modules et lancez l'analyse. Le rapport est écrit
-dans `reports/`.
+Elle est sur http://127.0.0.1:8000. Ouvrez l'adresse dans le navigateur, saisissez
+`127.0.0.1`, cochez les modules et lancez l'analyse. Le rapport part dans `reports/`.
 
 ## Comment c'est organisé
 
-La logique tient en une idée. Chaque attaque est un module qui hérite de la classe
-`AttackModule` (dans `core/module_base.py`) et qui renvoie une liste de `Finding`. Le
-moteur (`core/engine.py`) parcourt le dossier `modules/` et découvre tout seul les
-modules présents. Du coup on n'a jamais besoin de modifier le moteur ou la GUI quand
-on ajoute une attaque : il suffit de déposer un fichier dans `modules/`.
+L'idée de base n'a pas changé : chaque attaque est un module qui hérite de `AttackModule`
+(dans `core/module_base.py`) et renvoie une liste de `Finding`. Le moteur
+(`core/engine.py`) parcourt le dossier `modules/` et découvre les modules tout seul. On
+ajoute une attaque juste en déposant un fichier dans `modules/`, sans toucher au moteur ni
+à la GUI.
 
-C'est aussi ce qui nous permet de bosser chacun de notre côté sans se marcher dessus,
-puisqu'un module = un fichier.
+Ce qui a été ajouté par-dessus, c'est tout un socle dans `core/` : un client HTTP maison,
+un contexte partagé qui permet aux modules de se passer des infos (c'est ce qui rend
+l'enchaînement possible), une base de CVE hors-ligne pour reconnaître les versions
+vulnérables, un calcul de score de risque, et une taxonomie OWASP 2025 / CWE / STRIDE /
+DREAD pour classer les failles.
 
 ```
 auto-attacks-sim/
-├── run.py                  point d'entrée, lance la GUI
+├── run.py                   point d'entrée, lance la GUI
 ├── requirements.txt
 ├── core/
-│   ├── module_base.py      le contrat commun (AttackModule, Finding) — à ne pas toucher
-│   ├── engine.py           orchestration + découverte des modules
-│   └── report.py           génération des rapports JSON et HTML
+│   ├── module_base.py       le contrat commun (AttackModule, Finding) — à ne pas toucher
+│   ├── engine.py            orchestration, ordre des modules, contexte partagé, temps réel
+│   ├── context.py           le contexte partagé entre modules (pour l'enchaînement)
+│   ├── http.py              client HTTP maison
+│   ├── webtest.py           utilitaires d'injection par paramètre + rafraîchissement CSRF
+│   ├── taxonomy.py          OWASP 2025 / CWE / STRIDE / DREAD
+│   ├── vulndb.py            base de CVE hors-ligne (vsFTPd, OpenSSH, Apache, PHP, jQuery...)
+│   ├── risk.py              score de risque global (probabilité de compromission)
+│   └── report.py            rapport JSON + HTML (jauge de score, grille OWASP, graphes STRIDE)
 ├── modules/
-│   ├── port_scanner.py     scan de ports, complet, à lire comme exemple
-│   ├── brute_force.py      squelette à compléter (voir les TODO dedans)
-│   ├── owasp_scanner.py    squelette
-│   └── dos_stress.py       squelette
-├── gui/                    interface Flask
-├── test_target/            l'appli volontairement vulnérable
-└── wordlists/              mots de passe pour le brute force
+│   ├── port_scanner.py      scan TCP/UDP, détection de service/version, CVE
+│   ├── web_recon.py         crawler, fingerprinting, forced browsing (.git/.env/backups)
+│   ├── injection_scanner.py SQLi, XSS, injection OS, SSTI, path traversal, XXE, bypass auth
+│   ├── brute_force.py       dictionnaire + CSRF/cookies, rate limiting, énumération d'users
+│   ├── auth_chain.py        enchaînement : se connecte avec les identifiants trouvés
+│   ├── owasp_scanner.py     IDOR, headers/CORS/TRACE, JWT, logique métier, erreurs verbeuses
+│   └── dos_stress.py        flood HTTP + Slowloris, métriques (p95, ralentissement)
+├── gui/                     interface Flask
+├── test_target/
+│   ├── vulnerable_app.py    VulnShop, la cible qui couvre l'OWASP Top 10 2025
+│   └── sandbox_fs/          faux système de fichiers pour tester le path traversal
+└── wordlists/               mots de passe pour le brute force
 ```
 
-Le flux : la GUI appelle le moteur, le moteur lance les modules choisis, chaque module
-renvoie ses `Finding`, et le générateur de rapport agrège tout en JSON et en HTML.
+Le flux : la GUI appelle le moteur, le moteur lance les modules dans l'ordre en leur
+passant le contexte partagé, chaque module renvoie ses `Finding`, et le rapport agrège tout
+en JSON et en HTML avec le score de risque.
 
-## Qui fait quoi
+## Où on en est
 
-| Lot | Ce qu'il y a à faire | Fichiers |
-|---|---|---|
-| Réseau | Scan de ports (déjà en place) à étendre : détection de version, UDP | `modules/port_scanner.py` |
-| Auth | Brute force / dictionnaire, + détection de l'absence de rate limiting, gestion des cookies/CSRF | `modules/brute_force.py` |
-| Web / OWASP | SQLi, XSS, en-têtes, + découverte automatique des paramètres | `modules/owasp_scanner.py` |
-| Résilience | DoS / test de charge, et l'enchaînement d'attaques | `modules/dos_stress.py`, `core/engine.py` |
-| GUI et rapport | Interface, affichage temps réel, score de risque global, export PDF | `gui/`, `core/report.py` |
-| Intégration | Tests bout-en-bout, enrichir la cible de test, rapport écrit et slides | `test_target/` |
+Le gros du moteur et des modules d'attaque est en place. Ce qui reste à finir, pour se
+répartir :
 
-Les deux parties les plus intéressantes techniquement (l'enchaînement et le score de
-risque) sont sur les lots Résilience et GUI, autant les confier à ceux qui sont le plus
-à l'aise.
+- Finir et fiabiliser les modules déjà commencés (il y a encore des cas à couvrir).
+- La GUI : affichage de la progression en temps réel pendant le scan, options par module.
+- L'export du rapport en PDF.
+- Des tests automatisés qui vérifient que chaque module marche (notre angle QA, et personne
+  d'autre ne le fera).
+- Un module d'audit TLS/SSL (certificat expiré, version obsolète, chiffrement faible) qui
+  manque encore.
+- Le rapport écrit et les slides de soutenance.
+
+Pour la répartition on en parle sur le groupe, mais l'idée est que chacun prenne un de ces
+morceaux pour que l'historique Git montre une vraie contribution de tout le monde.
 
 ## Règles Git
 
@@ -138,30 +153,30 @@ On travaille chacun sur sa branche, jamais directement sur `main` :
 ```powershell
 git checkout main
 git pull
-git checkout -b owasp        # le nom de votre module
+git checkout -b tls-audit        # le nom de ce sur quoi vous bossez
 ```
 
 On ne touche pas à `core/module_base.py` ni à la signature `run(self, target, options)`.
-C'est le contrat sur lequel tout le reste repose. Si quelqu'un pense qu'il faut le
-changer, on en parle au groupe d'abord.
+C'est le contrat sur lequel tout le reste repose. Si quelqu'un pense qu'il faut le changer,
+on en parle au groupe d'abord.
 
-Et on passe par une Pull Request pour intégrer son travail dans `main`, avec au moins
-une relecture. En bonus, l'historique Git montre qui a fait quoi, ce qui peut servir si
-le prof regarde la contribution de chacun.
+Et on passe par une Pull Request pour intégrer son travail dans `main`, avec au moins une
+relecture. L'historique Git montre qui a fait quoi, ce qui compte si le prof regarde la
+contribution de chacun.
 
 Un commit ressemble à ça :
 
 ```powershell
 git add -A
-git commit -m "owasp: découverte automatique des paramètres GET"
-git push -u origin owasp
+git commit -m "tls: détection des certificats expirés"
+git push -u origin tls-audit
 ```
 
 ## Ajouter un module
 
-Le plus simple est de lire `modules/port_scanner.py` en entier, il est commenté et sert
-de modèle. Ensuite on crée son fichier dans `modules/`, on hérite de `AttackModule`, on
-remplit `name` et `description`, et on écrit `run()` :
+Le plus simple est de lire un module existant comme `modules/port_scanner.py` ou
+`modules/web_recon.py`. Ensuite on crée son fichier dans `modules/`, on hérite de
+`AttackModule`, on remplit `name` et `description`, et on écrit `run()` :
 
 ```python
 from core.module_base import AttackModule, Finding, Severity
@@ -182,21 +197,20 @@ class MonModule(AttackModule):
         return findings
 ```
 
-Le module apparaît ensuite tout seul dans la GUI, il n'y a rien d'autre à brancher. Les
-squelettes contiennent des commentaires `# TODO` qui disent ce qui reste à coder.
+Le module apparaît ensuite tout seul dans la GUI, il n'y a rien d'autre à brancher.
 
 ## Pour la soutenance
 
-Pour la démo on lance la cible vulnérable et l'outil, et on montre un scan complet en
-direct. Dans le rapport écrit, le plus important est d'expliquer comment chaque attaque
-fonctionne techniquement (le handshake TCP pour le scan de ports, pourquoi le brute
-force marche quand il n'y a pas de rate limiting, etc.), parce que c'est ça qui est
-évalué, pas le fait que l'outil tourne. Idéalement chacun détaille une vulnérabilité
-qu'il a implémentée.
+Pour la démo on lance VulnShop et l'outil, et on montre un scan complet en direct avec le
+score de risque et l'enchaînement d'attaques. Dans le rapport écrit, le plus important est
+d'expliquer comment chaque attaque fonctionne techniquement (le handshake TCP pour le scan
+de ports, pourquoi le brute force marche sans rate limiting, comment l'enchaînement
+réutilise une session), parce que c'est ça qui est évalué, pas le fait que l'outil tourne.
+Idéalement chacun détaille une vulnérabilité qu'il a implémentée.
 
 ## Note légale
 
-L'outil ne doit servir que sur des cibles qu'on a le droit de tester : la cible fournie,
-ou une machine de lab dédiée. Scanner ou attaquer un système qui ne nous appartient pas
-sans autorisation est illégal. Le module DoS refuse d'ailleurs par défaut toute cible
-autre que localhost.
+L'outil ne doit servir que sur des cibles qu'on a le droit de tester : VulnShop, ou une
+machine de lab dédiée. Scanner ou attaquer un système qui ne nous appartient pas sans
+autorisation est illégal. Le module DoS refuse d'ailleurs par défaut toute cible autre que
+localhost.
