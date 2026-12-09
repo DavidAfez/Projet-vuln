@@ -201,9 +201,9 @@ class PortScanner(AttackModule):
             ctx.services[port] = {"name": service, "banner": banner[:300], "version": version}
 
             if service == "HTTP":
-                ctx.add_web_base(f"http://{target}:{port}" if port != 80 else f"http://{target}")
+                ctx.add_web_base(f"http://{ctx.hostname}:{port}" if port != 80 else f"http://{ctx.hostname}")
             elif port in (443, 8443):
-                ctx.add_web_base(f"https://{target}:{port}" if port != 443 else f"https://{target}")
+                ctx.add_web_base(f"https://{ctx.hostname}:{port}" if port != 443 else f"https://{ctx.hostname}")
 
             evidence = f"Bannière : {banner[:400]}" if banner else "Pas de bannière."
             if port in RISKY_SERVICES or (service == "Redis"):

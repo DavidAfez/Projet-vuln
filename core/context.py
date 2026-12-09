@@ -223,7 +223,7 @@ class ScanContext:
         """
         if options.get("port"):
             scheme = options.get("scheme", "https" if int(options["port"]) in (443, 8443) else "http")
-            return [base_url(self.target, int(options["port"]), scheme)]
+            return [base_url(self.hostname, int(options["port"]), scheme)]
         with self.lock:
             if self.web_bases:
                 return list(self.web_bases)
@@ -232,7 +232,7 @@ class ScanContext:
                 if port in self.excluded_ports:
                     continue
                 for scheme in (("https", "http") if port in (443, 8443) else ("http",)):
-                    url = base_url(self.target, port, scheme)
+                    url = base_url(self.hostname, port, scheme)
                     if client.get(url + "/").status:
                         self.add_web_base(url)
                         break

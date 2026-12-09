@@ -135,8 +135,14 @@ class HttpClient:
                 location = resp.header("location")
                 if not location:
                     break
+                nxt = urllib.parse.urljoin(url, location)
+                # On ne quitte jamais l'hôte de départ : sinon on enverrait les
+                # cookies de la cible à un site tiers, et on scannerait un hôte
+                # que l'utilisateur n'a pas autorisé.
+                if _origin(nxt) != _origin(url):
+                    break
                 history.append(resp)
-                url = urllib.parse.urljoin(url, location)
+                url = nxt
                 if resp.status in (301, 302, 303):
                     method, body = "GET", None
                     hdrs.pop("Content-Type", None)
@@ -177,6 +183,11 @@ class HttpClient:
 
     def post(self, url, **kw):
         return self.request("POST", url, **kw)
+
+
+def _origin(url: str) -> str:
+    """Nom d'hôte (la portée des cookies est le nom d'hôte, pas le port)."""
+    return (urllib.parse.urlsplit(url).hostname or "").lower()
 
 
 def base_url(target: str, port: int, scheme: str = "http") -> str:

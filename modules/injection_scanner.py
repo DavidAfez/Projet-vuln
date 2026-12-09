@@ -232,7 +232,11 @@ class InjectionScanner(AttackModule):
                 c = client.clone()
                 c.cookies.clear()
                 r = send(c, url, method, dict(fields, **{usr: payload, pwd: "aas_bad"}), page_url=page_url)
-                ok = (r.status in (301, 302, 303) and r.status != fail.status) or \
+                redir = r.status in (301, 302, 303)
+                # succès = réponse différente de l'échec de référence. Si les deux
+                # redirigent, on compare la destination (login renvoyé vs zone privée).
+                ok = (redir and (r.status != fail.status
+                                 or r.header("location") != fail.header("location"))) or \
                      (r.status == 200 and fail.status != 200 and not LOGIN_FAIL.search(_strip(r.text)))
                 if ok:
                     self.ctx.add_credentials(url, payload, "(injection SQL)", c.cookies)
@@ -254,7 +258,10 @@ class InjectionScanner(AttackModule):
                     f"<details open ontoggle={mk}>"]
         for p in payloads:
             r = send(client, url, method, fields, param, p, page_url)
-            if p in r.text:
+            # Un reflet n'est exploitable que si le navigateur interprète la
+            # réponse comme du HTML (un JSON ou du text/plain ne s'exécute pas).
+            ctype = r.header("content-type", "text/html").lower()
+            if p in r.text and "html" in ctype:
                 kind = "xss_reflected"
                 title = "XSS réfléchi"
                 # stocké ? on recharge la page sans le paramètre
