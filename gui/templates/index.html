@@ -7,101 +7,100 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  <header>
-    <h1>🛡️ Auto Attacks Simulation</h1>
-    <p>Outil d'analyse automatique de vulnérabilités — Projet Sécurité Logicielle ISEP 2026-2027</p>
-  </header>
+<header class="appbar">
+  <div class="brand">
+    <span class="logo">⚔️</span>
+    <div>
+      <h1>Auto Attacks Simulation</h1>
+      <small>Analyse automatique de vulnérabilités — Projet Sécurité Logicielle ISEP</small>
+    </div>
+  </div>
+  <a class="reports-link" href="#" id="toggle-reports">📄 Rapports</a>
+</header>
 
-  <main>
-    <section class="panel">
-      <label for="target">Adresse de la cible (IP ou host)</label>
-      <input id="target" type="text" placeholder="127.0.0.1" value="127.0.0.1">
-
-      <p class="label">Modules d'attaque</p>
-      <div id="modules">
-        {% for m in modules %}
-        <label class="module">
-          <input type="checkbox" value="{{ m.name }}" checked>
-          <span><strong>{{ m.name }}</strong><br><small>{{ m.description }}</small></span>
-        </label>
-        {% endfor %}
+<main>
+  <!-- ----------- Panneau de configuration ----------- -->
+  <section class="panel config">
+    <div class="field">
+      <label for="target">Cible (adresse IP ou hôte)</label>
+      <div class="target-row">
+        <input id="target" type="text" value="127.0.0.1" placeholder="127.0.0.1" autocomplete="off">
+        <button id="run" class="btn-primary">▶ Lancer l'analyse</button>
+        <button id="cancel" class="btn-ghost" hidden>■ Arrêter</button>
       </div>
+      <p class="hint">⚠️ N'analysez que des cibles que vous êtes autorisé à tester (la cible de lab, ou une machine à vous).</p>
+    </div>
 
-      <button id="launch">Lancer l'analyse</button>
-      <p id="status"></p>
-    </section>
+    <div class="modules-head">
+      <h2>Modules d'attaque</h2>
+      <div class="select-actions">
+        <a href="#" data-all="1">Tout</a> · <a href="#" data-all="0">Rien</a>
+      </div>
+    </div>
+    <div id="modules" class="modules-grid">
+      {% for m in modules %}
+      <label class="module-card" data-order="{{ m.order }}">
+        <input type="checkbox" value="{{ m.name }}" {% if m.default %}checked{% endif %}>
+        <div class="module-body">
+          <div class="module-top">
+            <span class="module-name">{{ m.name }}</span>
+            <span class="cat cat-{{ m.category|replace(' ','') }}">{{ m.category }}</span>
+          </div>
+          <span class="module-desc">{{ m.description }}</span>
+        </div>
+      </label>
+      {% endfor %}
+    </div>
 
-    <section id="results" class="panel hidden">
-      <div id="report-links"></div>
+    <details class="advanced">
+      <summary>Options avancées</summary>
+      <div class="opt-grid">
+        <label>Port web forcé <input id="opt-port" type="number" placeholder="auto (ex. 5000)"></label>
+        <label>Plage de ports <input id="opt-ports" type="text" placeholder="1-1024"></label>
+        <label class="chk"><input id="opt-udp" type="checkbox" checked> Scan UDP</label>
+        <label class="chk"><input id="opt-time" type="checkbox" checked> SQLi time-based</label>
+      </div>
+    </details>
+  </section>
+
+  <!-- ----------- Résultats ----------- -->
+  <section class="panel results" id="results-panel" hidden>
+    <div class="scoreboard" id="scoreboard"></div>
+
+    <div class="progress-wrap">
+      <div class="progress-bar"><span id="progress"></span></div>
+      <span id="progress-label" class="progress-label"></span>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="findings">Vulnérabilités</button>
+      <button class="tab" data-tab="console">Console en direct</button>
+    </div>
+
+    <div id="tab-findings" class="tab-pane active">
+      <div class="filters" id="filters"></div>
       <div id="findings"></div>
-    </section>
-  </main>
+    </div>
+    <div id="tab-console" class="tab-pane">
+      <div id="console" class="console"></div>
+    </div>
 
-  <script>
-    const SEV_COLOR = {
-      critical:'#7f1d1d', high:'#b91c1c', medium:'#c2410c', low:'#a16207', info:'#1e40af'
-    };
+    <div class="report-actions" id="report-actions" hidden>
+      <a id="open-html" class="btn-primary" target="_blank">📊 Ouvrir le rapport complet</a>
+      <a id="open-json" class="btn-ghost" target="_blank">⬇ JSON</a>
+    </div>
+  </section>
 
-    document.getElementById('launch').addEventListener('click', async () => {
-      const target = document.getElementById('target').value.trim();
-      const modules = [...document.querySelectorAll('#modules input:checked')].map(c => c.value);
-      const status = document.getElementById('status');
+  <aside class="panel reports-panel" id="reports-panel" hidden>
+    <h2>Rapports générés</h2>
+    <ul id="reports-list"></ul>
+  </aside>
+</main>
 
-      if (!target) { status.textContent = 'Entrez une adresse cible.'; return; }
-      if (!modules.length) { status.textContent = 'Sélectionnez au moins un module.'; return; }
+<footer class="appfoot">
+  OWASP Top 10 2025 · CWE · STRIDE · CIA/DAD · CVSS — sans nmap/hydra/sqlmap, tout réimplémenté.
+</footer>
 
-      status.textContent = 'Analyse en cours…';
-      document.getElementById('launch').disabled = true;
-
-      try {
-        const resp = await fetch('/scan', {
-          method: 'POST',
-          headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({ target, modules, options:{} })
-        });
-        const data = await resp.json();
-        if (data.error) { status.textContent = 'Erreur : ' + data.error; return; }
-        render(data);
-        status.textContent = 'Analyse terminée.';
-      } catch (e) {
-        status.textContent = 'Erreur réseau : ' + e.message;
-      } finally {
-        document.getElementById('launch').disabled = false;
-      }
-    });
-
-    function render(data) {
-      document.getElementById('results').classList.remove('hidden');
-      document.getElementById('report-links').innerHTML =
-        `<a href="/reports/${data.report_html}" target="_blank">📄 Rapport HTML</a>
-         &nbsp;·&nbsp;
-         <a href="/reports/${data.report_json}" target="_blank">⬇️ JSON</a>`;
-
-      const container = document.getElementById('findings');
-      container.innerHTML = '';
-      data.results.forEach(mod => {
-        const block = document.createElement('div');
-        block.className = 'module-result';
-        let inner = `<h3>${mod.module_name}</h3>`;
-        if (mod.error) {
-          inner += `<p class="err">Erreur : ${mod.error}</p>`;
-        } else if (!mod.findings.length) {
-          inner += `<p class="ok">Rien à signaler.</p>`;
-        } else {
-          mod.findings.forEach(f => {
-            const c = SEV_COLOR[f.severity] || '#333';
-            inner += `<div class="finding" style="border-left-color:${c}">
-              <span class="sev" style="color:${c}">${f.severity.toUpperCase()}</span>
-              <strong>${f.title}</strong>
-              ${f.description ? `<p>${f.description}</p>` : ''}
-              ${f.evidence ? `<pre>${f.evidence}</pre>` : ''}
-            </div>`;
-          });
-        }
-        block.innerHTML = inner;
-        container.appendChild(block);
-      });
-    }
-  </script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
