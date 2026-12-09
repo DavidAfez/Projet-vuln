@@ -111,9 +111,22 @@ class AuthChain(AttackModule):
                 pass
         return out
 
+    def _protected_candidates(self, ctx, base):
+        """Liste de candidats = chemins courants + ce que la reconnaissance a trouvé."""
+        paths = list(ADMIN_PATHS)
+        for url in (ctx.data.get("protected_paths", []) + ctx.data.get("found_paths", [])):
+            if url.startswith(base):
+                p = url[len(base):] or "/"
+                if p not in paths:
+                    paths.append(p)
+        idor = ctx.data.get("idor_endpoint", "")
+        if idor.startswith(base):
+            paths.append(idor[len(base):].replace("{}", "1"))
+        return paths
+
     def _explore_protected(self, ctx, session, base, cred):
         out, reachable = [], []
-        for path in ADMIN_PATHS:
+        for path in self._protected_candidates(ctx, base):
             r = session.get(base + path)
             anon = HttpClient(timeout=4).get(base + path)
             if r.status == 200 and anon.status in (301, 302, 401, 403):
