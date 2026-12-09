@@ -35,8 +35,10 @@ app = Flask(__name__)
 GUI_PORT = int(os.environ.get("AAS_GUI_PORT", "8000"))
 
 # On instancie le moteur une fois et on découvre les modules au démarrage.
-# self_ports : on ne scanne jamais l'outil lui-même quand la cible est locale.
-engine = Engine(self_ports={GUI_PORT, 5000})
+# self_ports : on ne scanne jamais l'outil lui-même (sa GUI) quand la cible
+# est locale. On n'exclut QUE le port de la GUI, surtout pas celui de la
+# cible de test (5000), sinon les modules web n'auraient plus rien à analyser.
+engine = Engine(self_ports={GUI_PORT})
 engine.discover("modules")
 
 REPORTS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "reports"))
