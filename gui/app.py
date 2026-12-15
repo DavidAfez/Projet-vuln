@@ -70,6 +70,7 @@ def _run_job(job_id, target, selected, options):
         html_path = report.save_html(data, REPORTS_DIR)
         data["report_json"] = os.path.basename(json_path)
         data["report_html"] = os.path.basename(html_path)
+        data["report_pdf"] = os.path.basename(report.save_pdf(data, REPORTS_DIR))
         job["result"] = data
         q.put({"type": "done", "result": data})
     except Exception as exc:
@@ -97,6 +98,7 @@ def scan():
         return jsonify({"error": str(e)}), 400
     scan_data["report_json"] = os.path.basename(report.save_json(scan_data, REPORTS_DIR))
     scan_data["report_html"] = os.path.basename(report.save_html(scan_data, REPORTS_DIR))
+    scan_data["report_pdf"] = os.path.basename(report.save_pdf(scan_data, REPORTS_DIR))
     return jsonify(scan_data)
 
 
@@ -144,7 +146,7 @@ def scan_cancel(job_id):
 @app.route("/reports")
 def list_reports():
     os.makedirs(REPORTS_DIR, exist_ok=True)
-    files = sorted((f for f in os.listdir(REPORTS_DIR) if f.endswith((".html", ".json"))), reverse=True)
+    files = sorted((f for f in os.listdir(REPORTS_DIR) if f.endswith((".html", ".json", ".pdf"))), reverse=True)
     return jsonify(files)
 
 

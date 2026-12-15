@@ -179,6 +179,7 @@ function renderResult(data) {
     $("#report-actions").hidden = false;
     $("#open-html").href = "/reports/" + data.report_html;
     $("#open-json").href = "/reports/" + data.report_json;
+    if (data.report_pdf) $("#open-pdf").href = "/reports/" + data.report_pdf;
   }
 }
 

@@ -21,6 +21,15 @@ import json
 import os
 from datetime import datetime
 
+from core import pdfwriter
+
+# Couleurs de gravité en RGB 0..1 (mêmes teintes que SEVERITY_COLOR, pour le PDF)
+SEVERITY_RGB = {
+    "critical": (0.498, 0.114, 0.114), "high": (0.863, 0.149, 0.149),
+    "medium": (0.851, 0.467, 0.024), "low": (0.792, 0.541, 0.016),
+    "info": (0.149, 0.388, 0.922),
+}
+
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 SEVERITY_COLOR = {"critical": "#7f1d1d", "high": "#dc2626", "medium": "#d97706",
                   "low": "#ca8a04", "info": "#2563eb"}
@@ -291,3 +300,121 @@ def render_html(scan_data: dict) -> str:
     Usage autorisé uniquement sur des cibles dont vous avez la permission de test.
   </footer>
 </body></html>"""
+
+
+# ==========================================================================
+# Export PDF « maison » (vrai fichier .pdf, sans dépendance — voir pdfwriter)
+# ==========================================================================
+def save_pdf(scan_data: dict, out_dir="reports") -> str:
+    """Génère le rapport en PDF et renvoie le chemin du fichier écrit."""
+    os.makedirs(out_dir, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    path = os.path.join(out_dir, f"scan_{stamp}.pdf")
+    with open(path, "wb") as f:               # mode binaire : c'est des octets
+        f.write(render_pdf(scan_data))
+    return path
+
+
+def render_pdf(scan_data: dict) -> bytes:
+    """Construit le PDF du rapport à partir des mêmes données que le HTML."""
+    risk = scan_data.get("risk", {})
+    counts = risk.get("by_severity", {})
+    gen = datetime.now().strftime("%d/%m/%Y a %H:%M")
+
+    pdf = pdfwriter.PDF()
+    pdf.title_block(
+        "Rapport d'analyse de securite",
+        [f"Cible : {scan_data.get('target','?')} ({scan_data.get('ip','')})  -  genere le {gen}",
+         f"Modules : {', '.join(scan_data.get('modules_run', [])) or '-'}",
+         f"Duree : {scan_data.get('duration','?')} s"],
+    )
+
+    # --- Synthèse du risque ---
+    pdf.heading("Score de risque global")
+    pdf.label_value("Score", f"{risk.get('score',0):g}/100  ({risk.get('grade','?')} - {risk.get('level','')})")
+    pdf.label_value("Vulnerabilites", risk.get("vulnerabilities", 0))
+    pdf.label_value("Couverture OWASP", f"{risk.get('owasp_covered',0)}/10 categories")
+    pdf.spacer(4)
+
+    if any(counts.get(s) for s in SEVERITY_ORDER):
+        pdf.paragraph("Repartition par gravite :", size=10)
+        mx = max([counts.get(s, 0) for s in SEVERITY_ORDER] + [1])
+        for s in SEVERITY_ORDER:
+            if counts.get(s, 0):
+                pdf.bar(SEVERITY_LABEL[s], counts[s], mx, SEVERITY_RGB[s])
+    else:
+        pdf.paragraph("Aucune vulnerabilite detectee.", size=10,
+                      color=(0.09, 0.4, 0.2))
+
+    # --- Impact CIA ---
+    cia = risk.get("by_cia", {})
+    if any(cia.values()):
+        pdf.spacer(6)
+        pdf.paragraph("Impact CIA (Confidentialite / Integrite / Disponibilite) :", size=10)
+        mx = max(list(cia.values()) + [1])
+        for key, lab in (("C", "Confidentialite"), ("I", "Integrite"), ("A", "Disponibilite")):
+            pdf.bar(lab, cia.get(key, 0), mx, (0.2, 0.3, 0.55))
+
+    # --- Menaces STRIDE ---
+    stride = risk.get("by_stride", {})
+    if stride:
+        pdf.spacer(6)
+        pdf.paragraph("Menaces STRIDE :", size=10)
+        mx = max(list(stride.values()) + [1])
+        for k, v in stride.items():
+            pdf.bar(k, v, mx, (0.35, 0.3, 0.1))
+
+    # --- Top des risques ---
+    top = risk.get("top", [])
+    if top:
+        pdf.heading("Top des risques")
+        for t in top:
+            extra = f" (CVSS {t['cvss']})" if t.get("cvss") else ""
+            pdf.paragraph(f"- [{t.get('severity','').upper()}] {t.get('title','')} "
+                          f"- {t.get('module','')}{extra}", size=9, gap=1)
+
+    # --- Détail par module ---
+    pdf.heading("Detail par module")
+    for module in scan_data.get("results", []):
+        nb = sum(1 for f in module["findings"] if f["severity"] != "info")
+        pdf.heading(f"{module['module_name']}  ({nb} vuln. / {len(module['findings'])} resultat(s))",
+                    size=12, gap=8)
+        if module.get("error"):
+            pdf.paragraph(f"Erreur : {module['error']}", size=9, color=(0.86, 0.15, 0.15))
+            continue
+        if not module["findings"]:
+            pdf.paragraph("Rien a signaler.", size=9, color=(0.09, 0.4, 0.2))
+            continue
+        ordered = sorted(module["findings"], key=lambda x: SEVERITY_ORDER.get(x["severity"], 99))
+        for f in ordered:
+            sev = f["severity"]
+            pdf.chip(f"{SEVERITY_LABEL.get(sev, sev.upper())}  {f['title']}",
+                     SEVERITY_RGB.get(sev, (0.2, 0.2, 0.2)))
+            tags = []
+            if f.get("owasp"):
+                tags.append(f"OWASP {f['owasp']}" + (f" {f['owasp_name']}" if f.get("owasp_name") else ""))
+            if f.get("cwe"):
+                tags.append(str(f["cwe"]))
+            if f.get("cvss"):
+                tags.append(f"CVSS {f['cvss']}")
+            if f.get("stride"):
+                tags.append(f"STRIDE {f['stride']}")
+            if tags:
+                pdf.paragraph("  " + "  |  ".join(tags), size=8,
+                              color=(0.3, 0.33, 0.4), gap=1)
+            if f.get("url"):
+                loc = f["url"] + (f"  (param. {f['parameter']})" if f.get("parameter") else "")
+                pdf.paragraph("  " + loc, size=8, color=(0.3, 0.33, 0.4), gap=1)
+            if f.get("description"):
+                pdf.paragraph(f["description"], size=9, indent=8, gap=1)
+            if f.get("evidence"):
+                ev = str(f["evidence"])
+                if len(ev) > 600:
+                    ev = ev[:600] + " [...]"
+                pdf.paragraph(ev, size=8, indent=8, color=(0.25, 0.27, 0.32), gap=1)
+            if f.get("recommendation"):
+                pdf.paragraph("Reco : " + f["recommendation"], size=9, indent=8,
+                              color=(0.03, 0.37, 0.27))
+            pdf.spacer(5)
+
+    return pdf.output()
