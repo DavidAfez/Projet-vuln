@@ -79,10 +79,19 @@ def test_save_pdf_ecrit_le_fichier(tmp_path):
 
 def test_wrap_respecte_la_largeur():
     pdf = pdfwriter.PDF()
-    lines = pdf._wrap("mot " * 100, size=10, max_w=200)
-    cpl = int(200 / (10 * pdfwriter.COURIER_RATIO))
-    assert all(len(l) <= cpl for l in lines)
+    max_w = 200
+    lines = pdf.wrap("mot " * 100, pdf.HELV, 10, max_w)
+    # chaque ligne produite tient dans la largeur mesurée (police proportionnelle)
+    assert all(pdf.text_width(l, pdf.HELV, 10) <= max_w for l in lines)
     assert len(lines) > 1
+
+
+def test_text_width_mesure_proportionnelle():
+    pdf = pdfwriter.PDF()
+    # 'i' est plus étroit que 'm' en Helvetica -> largeurs différentes
+    assert pdf.text_width("i", pdf.HELV, 10) < pdf.text_width("m", pdf.HELV, 10)
+    # Courier est à chasse fixe : toutes les lettres ont la même largeur
+    assert pdf.text_width("i", pdf.MONO, 10) == pdf.text_width("m", pdf.MONO, 10)
 
 
 def test_lecture_par_pypdf_si_disponible(tmp_path):

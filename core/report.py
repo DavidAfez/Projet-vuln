@@ -315,106 +315,112 @@ def save_pdf(scan_data: dict, out_dir="reports") -> str:
     return path
 
 
+def _hex_rgb(h, default=(0.2, 0.2, 0.2)):
+    """Convertit '#rrggbb' en (r, g, b) 0..1."""
+    try:
+        h = h.lstrip("#")
+        return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    except Exception:
+        return default
+
+
 def render_pdf(scan_data: dict) -> bytes:
     """Construit le PDF du rapport à partir des mêmes données que le HTML."""
     risk = scan_data.get("risk", {})
     counts = risk.get("by_severity", {})
     gen = datetime.now().strftime("%d/%m/%Y a %H:%M")
+    color = _hex_rgb(risk.get("color", ""))
 
-    pdf = pdfwriter.PDF()
-    pdf.title_block(
+    pdf = pdfwriter.PDF(doc_title=f"Rapport securite - {scan_data.get('target','')}")
+    pdf.header_band(
         "Rapport d'analyse de securite",
         [f"Cible : {scan_data.get('target','?')} ({scan_data.get('ip','')})  -  genere le {gen}",
-         f"Modules : {', '.join(scan_data.get('modules_run', [])) or '-'}",
-         f"Duree : {scan_data.get('duration','?')} s"],
+         f"Modules : {', '.join(scan_data.get('modules_run', [])) or '-'}  -  duree {scan_data.get('duration','?')} s"],
     )
 
-    # --- Synthèse du risque ---
-    pdf.heading("Score de risque global")
-    pdf.label_value("Score", f"{risk.get('score',0):g}/100  ({risk.get('grade','?')} - {risk.get('level','')})")
-    pdf.label_value("Vulnerabilites", risk.get("vulnerabilities", 0))
-    pdf.label_value("Couverture OWASP", f"{risk.get('owasp_covered',0)}/10 categories")
-    pdf.spacer(4)
+    # --- Hero : score + KPI + puces de gravité ---
+    chips = [(f"{SEVERITY_LABEL[s]} {counts[s]}", pdfwriter_rgb(s))
+             for s in SEVERITY_ORDER if counts.get(s)]
+    if not chips:
+        chips = [("Aucune vulnerabilite detectee", pdfwriter.GREEN)]
+    kpis = [
+        (risk.get("vulnerabilities", 0), "vulnerabilites"),
+        (f"{risk.get('owasp_covered',0)}/10", "categories OWASP"),
+        (counts.get("critical", 0) + counts.get("high", 0), "critiques + elevees"),
+    ]
+    pdf.hero(risk.get("score", 0), risk.get("grade", "?"), risk.get("level", ""),
+             color, chips, kpis)
 
+    # --- Synthèse des distributions ---
+    pdf.heading("Synthese des risques")
     if any(counts.get(s) for s in SEVERITY_ORDER):
-        pdf.paragraph("Repartition par gravite :", size=10)
-        mx = max([counts.get(s, 0) for s in SEVERITY_ORDER] + [1])
-        for s in SEVERITY_ORDER:
-            if counts.get(s, 0):
-                pdf.bar(SEVERITY_LABEL[s], counts[s], mx, SEVERITY_RGB[s])
+        mx = max(counts.get(s, 0) for s in SEVERITY_ORDER) or 1
+        pdf.subheading("Repartition par gravite")
+        pdf.bars([(SEVERITY_LABEL[s], counts[s], mx, pdfwriter_rgb(s))
+                  for s in SEVERITY_ORDER if counts.get(s)])
     else:
-        pdf.paragraph("Aucune vulnerabilite detectee.", size=10,
-                      color=(0.09, 0.4, 0.2))
+        pdf.paragraph("Aucune vulnerabilite detectee sur la cible.", color=pdfwriter.GREEN)
 
-    # --- Impact CIA ---
     cia = risk.get("by_cia", {})
     if any(cia.values()):
-        pdf.spacer(6)
-        pdf.paragraph("Impact CIA (Confidentialite / Integrite / Disponibilite) :", size=10)
-        mx = max(list(cia.values()) + [1])
-        for key, lab in (("C", "Confidentialite"), ("I", "Integrite"), ("A", "Disponibilite")):
-            pdf.bar(lab, cia.get(key, 0), mx, (0.2, 0.3, 0.55))
+        mx = max(cia.values()) or 1
+        pdf.subheading("Impact CIA (Confidentialite / Integrite / Disponibilite)")
+        pdf.bars([(lab, cia.get(k, 0), mx, (0.20, 0.33, 0.62))
+                  for k, lab in (("C", "Confidentialite"), ("I", "Integrite"), ("A", "Disponibilite"))])
 
-    # --- Menaces STRIDE ---
     stride = risk.get("by_stride", {})
     if stride:
-        pdf.spacer(6)
-        pdf.paragraph("Menaces STRIDE :", size=10)
-        mx = max(list(stride.values()) + [1])
-        for k, v in stride.items():
-            pdf.bar(k, v, mx, (0.35, 0.3, 0.1))
+        mx = max(stride.values()) or 1
+        pdf.subheading("Menaces STRIDE")
+        pdf.bars([(k, v, mx, (0.42, 0.33, 0.12)) for k, v in stride.items()])
 
-    # --- Top des risques ---
     top = risk.get("top", [])
     if top:
-        pdf.heading("Top des risques")
+        pdf.subheading("Top des risques")
         for t in top:
-            extra = f" (CVSS {t['cvss']})" if t.get("cvss") else ""
-            pdf.paragraph(f"- [{t.get('severity','').upper()}] {t.get('title','')} "
+            extra = f"  (CVSS {t['cvss']})" if t.get("cvss") else ""
+            pdf.paragraph(f"- [{t.get('severity','').upper()}] {t.get('title','')}  "
                           f"- {t.get('module','')}{extra}", size=9, gap=1)
 
-    # --- Détail par module ---
+    # --- Détail par module (cartes de findings) ---
     pdf.heading("Detail par module")
     for module in scan_data.get("results", []):
         nb = sum(1 for f in module["findings"] if f["severity"] != "info")
-        pdf.heading(f"{module['module_name']}  ({nb} vuln. / {len(module['findings'])} resultat(s))",
-                    size=12, gap=8)
+        pdf.subheading(module["module_name"],
+                       right=f"{nb} vuln. / {len(module['findings'])} resultat(s)")
         if module.get("error"):
             pdf.paragraph(f"Erreur : {module['error']}", size=9, color=(0.86, 0.15, 0.15))
             continue
         if not module["findings"]:
-            pdf.paragraph("Rien a signaler.", size=9, color=(0.09, 0.4, 0.2))
+            pdf.paragraph("Rien a signaler.", size=9, color=pdfwriter.GREEN)
             continue
         ordered = sorted(module["findings"], key=lambda x: SEVERITY_ORDER.get(x["severity"], 99))
         for f in ordered:
             sev = f["severity"]
-            pdf.chip(f"{SEVERITY_LABEL.get(sev, sev.upper())}  {f['title']}",
-                     SEVERITY_RGB.get(sev, (0.2, 0.2, 0.2)))
             tags = []
             if f.get("owasp"):
-                tags.append(f"OWASP {f['owasp']}" + (f" {f['owasp_name']}" if f.get("owasp_name") else ""))
+                tags.append("OWASP " + f["owasp"] + (f" {f['owasp_name']}" if f.get("owasp_name") else ""))
             if f.get("cwe"):
                 tags.append(str(f["cwe"]))
             if f.get("cvss"):
                 tags.append(f"CVSS {f['cvss']}")
             if f.get("stride"):
                 tags.append(f"STRIDE {f['stride']}")
-            if tags:
-                pdf.paragraph("  " + "  |  ".join(tags), size=8,
-                              color=(0.3, 0.33, 0.4), gap=1)
-            if f.get("url"):
-                loc = f["url"] + (f"  (param. {f['parameter']})" if f.get("parameter") else "")
-                pdf.paragraph("  " + loc, size=8, color=(0.3, 0.33, 0.4), gap=1)
-            if f.get("description"):
-                pdf.paragraph(f["description"], size=9, indent=8, gap=1)
-            if f.get("evidence"):
-                ev = str(f["evidence"])
-                if len(ev) > 600:
-                    ev = ev[:600] + " [...]"
-                pdf.paragraph(ev, size=8, indent=8, color=(0.25, 0.27, 0.32), gap=1)
-            if f.get("recommendation"):
-                pdf.paragraph("Reco : " + f["recommendation"], size=9, indent=8,
-                              color=(0.03, 0.37, 0.27))
-            pdf.spacer(5)
+            url = f.get("url", "")
+            if url and f.get("parameter"):
+                url += f"   (parametre : {f['parameter']})"
+            evidence = str(f.get("evidence", ""))
+            if len(evidence) > 700:
+                evidence = evidence[:700] + " [...]"
+            pdf.finding(
+                SEVERITY_LABEL.get(sev, sev.upper()), pdfwriter_rgb(sev),
+                f.get("title", ""), "   ".join(tags), url,
+                f.get("description", ""), evidence, f.get("recommendation", ""),
+            )
 
     return pdf.output()
+
+
+def pdfwriter_rgb(severity: str):
+    """Couleur de gravité en RGB 0..1 pour le PDF (voir SEVERITY_RGB)."""
+    return SEVERITY_RGB.get(severity, (0.2, 0.2, 0.2))
