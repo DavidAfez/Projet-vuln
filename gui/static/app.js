@@ -3,9 +3,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 const SEV = {
-  critical: { c: "#7f1d1d", l: "CRITIQUE" }, high: { c: "#dc2626", l: "ÉLEVÉ" },
-  medium: { c: "#d97706", l: "MOYEN" }, low: { c: "#ca8a04", l: "FAIBLE" },
-  info: { c: "#2563eb", l: "INFO" },
+  critical: { c: "#7f1d1d", l: "Critique" }, high: { c: "#dc2626", l: "Élevé" },
+  medium: { c: "#d97706", l: "Moyen" }, low: { c: "#ca8a04", l: "Faible" },
+  info: { c: "#2563eb", l: "Info" },
 };
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -103,7 +103,7 @@ function handleEvent(d, totalRef) {
     case "module_start":
       totalRef.n = d.total;
       setProgress(d.index / d.total * 100, `${d.module} (${d.index + 1}/${d.total})`);
-      log("▶ " + d.module, "info");
+      log("» " + d.module, "info");
       break;
     case "module_done":
       setProgress((d.index + 1) / d.total * 100, `${d.module} terminé`);
@@ -143,7 +143,7 @@ function renderResult(data) {
   const r = data.risk || {};
   const counts = r.by_severity || {};
   const badges = Object.keys(SEV).filter(s => counts[s])
-    .map(s => `<span class="badge" style="background:${SEV[s].c}">${SEV[s].l} : ${counts[s]}</span>`).join("")
+    .map(s => `<span class="badge" style="background:${SEV[s].c}">${SEV[s].l} <b>${counts[s]}</b></span>`).join("")
     || `<span class="badge" style="background:var(--ok)">Aucune vulnérabilité</span>`;
 
   $("#scoreboard").innerHTML = `
@@ -236,7 +236,7 @@ function card(f) {
 function gauge(score, color) {
   const r = 52, c = 2 * Math.PI * r, off = c * (1 - score / 100);
   return `<svg viewBox="0 0 130 130" width="130" height="130">
-    <circle cx="65" cy="65" r="${r}" fill="none" stroke="#e5e7eb" stroke-width="12"/>
+    <circle cx="65" cy="65" r="${r}" fill="none" stroke="#e8eaef" stroke-width="12"/>
     <circle cx="65" cy="65" r="${r}" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="round"
       stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 65 65)"/>
     <text x="65" y="72" text-anchor="middle" font-size="30" font-weight="800" fill="${color}">${(+score).toFixed(0)}</text>

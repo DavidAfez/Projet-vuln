@@ -9,13 +9,13 @@
 <body>
 <header class="appbar">
   <div class="brand">
-    <span class="logo">⚔️</span>
+    <span class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#17191f" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><line x1="12" y1="1" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="23"/><line x1="1" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="23" y2="12"/></svg></span>
     <div>
       <h1>Auto Attacks Simulation</h1>
-      <small>Analyse automatique de vulnérabilités — Projet Sécurité Logicielle ISEP</small>
+      <small>Scanner de vulnérabilités</small>
     </div>
   </div>
-  <a class="reports-link" href="#" id="toggle-reports">📄 Rapports</a>
+  <a class="reports-link" href="#" id="toggle-reports">Rapports</a>
 </header>
 
 <main>
@@ -25,10 +25,10 @@
       <label for="target">Cible (adresse IP ou hôte)</label>
       <div class="target-row">
         <input id="target" type="text" value="127.0.0.1" placeholder="127.0.0.1" autocomplete="off">
-        <button id="run" class="btn-primary">▶ Lancer l'analyse</button>
-        <button id="cancel" class="btn-ghost" hidden>■ Arrêter</button>
+        <button id="run" class="btn-primary">Lancer l'analyse</button>
+        <button id="cancel" class="btn-ghost" hidden>Arrêter</button>
       </div>
-      <p class="hint">⚠️ N'analysez que des cibles que vous êtes autorisé à tester (la cible de lab, ou une machine à vous).</p>
+      <p class="hint">N'analysez que des cibles que vous êtes autorisé à tester : la cible de lab, ou une machine à vous.</p>
     </div>
 
     <div class="modules-head">
@@ -86,9 +86,9 @@
     </div>
 
     <div class="report-actions" id="report-actions" hidden>
-      <a id="open-html" class="btn-primary" target="_blank">📊 Ouvrir le rapport complet</a>
-      <a id="open-pdf" class="btn-ghost" target="_blank">⬇ PDF</a>
-      <a id="open-json" class="btn-ghost" target="_blank">⬇ JSON</a>
+      <a id="open-html" class="btn-primary" target="_blank">Ouvrir le rapport complet</a>
+      <a id="open-pdf" class="btn-ghost" target="_blank">PDF</a>
+      <a id="open-json" class="btn-ghost" target="_blank">JSON</a>
     </div>
   </section>
 
@@ -99,7 +99,7 @@
 </main>
 
 <footer class="appfoot">
-  OWASP Top 10 2025 · CWE · STRIDE · CIA/DAD · CVSS — sans nmap/hydra/sqlmap, tout réimplémenté.
+  Référentiels : OWASP Top 10, CWE, STRIDE, CVSS.
 </footer>
 
 <script src="{{ url_for('static', filename='app.js') }}"></script>
