@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 reports/*.html
 reports/*.json
+reports/*.pdf
 .venv/
 .idea/
 .vscode/
