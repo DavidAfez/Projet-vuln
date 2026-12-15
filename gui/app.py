@@ -125,11 +125,16 @@ def scan_stream(job_id):
 
     def gen():
         q = job["queue"]
-        while True:
-            ev = q.get()
-            if ev is None:
-                break
-            yield f"data: {json.dumps(ev, default=lambda o: sorted(o) if isinstance(o, set) else str(o))}\n\n"
+        try:
+            while True:
+                ev = q.get()
+                if ev is None:
+                    break
+                yield f"data: {json.dumps(ev, default=lambda o: sorted(o) if isinstance(o, set) else str(o))}\n\n"
+        finally:
+            # Purge du job une fois le flux terminé (ou le client déconnecté) :
+            # sans ça, JOBS grossit indéfiniment (queue + contexte + résultat).
+            JOBS.pop(job_id, None)
     return Response(gen(), mimetype="text/event-stream",
                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
@@ -156,4 +161,6 @@ def download_report(filename):
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=GUI_PORT, debug=True, threaded=True)
+    # debug=False : le débogueur Werkzeug permet l'exécution de code à distance.
+    # On ne l'active jamais, même en lancement direct (cohérent avec run.py).
+    app.run(host="127.0.0.1", port=GUI_PORT, debug=False, threaded=True)

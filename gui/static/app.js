@@ -190,7 +190,21 @@ function drawFindings(data) {
     let items = m.findings || [];
     if (activeFilter !== "all") items = items.filter(f => f.severity === activeFilter);
     else items = items.slice().sort((a, b) => sevRank(a.severity) - sevRank(b.severity));
-    if (!items.length) return;
+    if (!items.length) {
+      // Un module qui a planté ne doit pas disparaître silencieusement.
+      if (m.error && activeFilter === "all") {
+        const g = document.createElement("div");
+        g.className = "module-group";
+        g.innerHTML = `<h3>${esc(m.module_name)}</h3>
+          <div class="finding" style="border-left-color:var(--high)">
+            <div class="finding-head"><span class="sev" style="background:var(--high)">ERREUR</span>
+              <strong>Le module a échoué</strong></div>
+            <pre>${esc(m.error)}</pre>
+          </div>`;
+        wrap.appendChild(g);
+      }
+      return;
+    }
     const g = document.createElement("div");
     g.className = "module-group";
     g.innerHTML = `<h3>${esc(m.module_name)}</h3>` + items.map(card).join("");
