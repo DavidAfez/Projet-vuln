@@ -30,7 +30,7 @@ SECRET_RE = re.compile(r"(passw(or)?d|secret|api[_-]?key|token|access[_-]?key|pr
 
 class WebRecon(AttackModule):
     name = "web_recon"
-    description = "Reconnaissance web : fingerprinting, crawl, fichiers sensibles (.git, .env, backups), composants"
+    description = "Crawl, fingerprinting, fichiers sensibles (.git, .env)"
     order = 20
     category = "Reconnaissance"
     options_schema = [

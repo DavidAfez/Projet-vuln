@@ -42,8 +42,7 @@ SENSITIVE_FIELDS = (
 
 class CsrfAudit(AttackModule):
     name = "csrf_audit"
-    description = ("Audit CSRF : formulaires POST modifiant l'état sans jeton "
-                   "anti-CSRF (hors formulaire de connexion, couvert ailleurs)")
+    description = "Formulaires POST sans jeton anti-CSRF"
     order = 48                         # juste après owasp_scanner (45)
     category = "Web - OWASP"
 

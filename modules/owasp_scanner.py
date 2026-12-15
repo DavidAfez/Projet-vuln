@@ -63,7 +63,7 @@ SECURITY_HEADERS = {
 
 class OwaspScanner(AttackModule):
     name = "owasp_scanner"
-    description = "OWASP config/crypto/accès : en-têtes, CORS, cookies, IDOR, méthodes HTTP, open redirect, SSRF, JWT faible, logique métier"
+    description = "IDOR, en-têtes, CORS, cookies, JWT, logique métier"
     order = 45
     category = "Web - OWASP"
 

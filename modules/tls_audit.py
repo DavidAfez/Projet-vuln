@@ -38,7 +38,7 @@ WEAK_PROTOS = {"SSLv3", "TLS 1.0", "TLS 1.1"}
 
 class TlsAudit(AttackModule):
     name = "tls_audit"
-    description = "Audit TLS/SSL : versions acceptées, certificat (expiration, signature, clé), suites faibles (sans sslscan)"
+    description = "TLS/SSL : versions, certificat, suites faibles (sans sslscan)"
     order = 30
     category = "Réseau"
     options_schema = [

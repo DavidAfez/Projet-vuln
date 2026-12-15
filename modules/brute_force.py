@@ -39,7 +39,7 @@ SUCCESS_WORDS = re.compile(r"dashboard|logout|déconnexion|bienvenue|welcome|adm
 
 class BruteForce(AttackModule):
     name = "brute_force"
-    description = "Brute force / dictionnaire sur login HTTP + détection rate limiting, énumération, cassage de hash (sans hydra)"
+    description = "Brute force login, rate limiting, hash (sans hydra)"
     order = 50
     category = "Authentification"
     options_schema = [

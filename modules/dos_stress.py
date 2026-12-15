@@ -40,7 +40,7 @@ LOCAL_TARGETS = {"127.0.0.1", "localhost", "0.0.0.0", "::1"}
 
 class DosStress(AttackModule):
     name = "dos_stress"
-    description = "Résistance DoS : flood HTTP + Slowloris maison, avec mesure de la dégradation (lab uniquement)"
+    description = "Flood HTTP + Slowloris (lab uniquement)"
     order = 90
     category = "Résilience"
     default = False      # décoché par défaut dans la GUI (attaque bruyante)

@@ -3,105 +3,224 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Auto Attacks Simulation — ISEP</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <title>Auto Attacks Simulation</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=asset_v) }}">
 </head>
-<body>
-<header class="appbar">
-  <div class="brand">
-    <span class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#17191f" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><line x1="12" y1="1" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="23"/><line x1="1" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="23" y2="12"/></svg></span>
-    <div>
-      <h1>Auto Attacks Simulation</h1>
-      <small>Scanner de vulnérabilités</small>
+<body class="app">
+
+{# Icônes SVG (traits), réutilisées par les tuiles et la navigation #}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v6h6"/><path d="M9 13h6M9 17h6"/></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-2.5h14V17M12 12v2.5"/></symbol>
+    <symbol id="i-recon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5M11 8v6M8 11h6"/></symbol>
+    <symbol id="i-web" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M6 6.5h.01M9 6.5h.01M9 14l-2 1.5L9 17M15 14l2 1.5-2 1.5"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M14.5 8.5l2 2"/></symbol>
+    <symbol id="i-chain" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h4l3-8 4 16 3-8h6"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+  </defs>
+</svg>
+
+<aside class="sidebar">
+  <div class="side-brand">
+    <span class="side-logo">AA</span>
+    <div class="side-brand-txt">
+      <strong>Auto Attacks</strong>
+      <span>Simulation Tool</span>
     </div>
   </div>
-  <a class="reports-link" href="#" id="toggle-reports">Rapports</a>
-</header>
+  <nav class="side-nav">
+    <a href="#" class="nav-item active" data-view="analyse"><svg class="ico"><use href="#i-dash"/></svg>Tableau de bord</a>
+    <a href="#" class="nav-item" data-view="rapports"><svg class="ico"><use href="#i-file"/></svg>Rapports</a>
+  </nav>
+  <div class="side-foot">
+    <strong>ISEP</strong>
+    <span>Sécurité Logicielle · Projet 1</span>
+    <span>2026-2027</span>
+  </div>
+</aside>
 
-<main>
-  <!-- ----------- Panneau de configuration ----------- -->
-  <section class="panel config">
-    <div class="field">
-      <label for="target">Cible (adresse IP ou hôte)</label>
-      <div class="target-row">
-        <input id="target" type="text" value="127.0.0.1" placeholder="127.0.0.1" autocomplete="off">
-        <button id="run" class="btn-primary">Lancer l'analyse</button>
-        <button id="cancel" class="btn-ghost" hidden>Arrêter</button>
-      </div>
-      <p class="hint">N'analysez que des cibles que vous êtes autorisé à tester : la cible de lab, ou une machine à vous.</p>
+<div class="main">
+  <header class="topbar">
+    <div>
+      <h1 id="view-title">Tableau de bord</h1>
+      <p class="topbar-sub" id="view-sub">Simulation d'attaques, enchaînement et score de risque global</p>
     </div>
+    <div class="status" id="status" data-state="idle"><i></i><span>Prêt</span></div>
+  </header>
 
-    <div class="modules-head">
-      <h2>Modules d'attaque</h2>
-      <div class="select-actions">
-        <a href="#" data-all="1">Tout</a> · <a href="#" data-all="0">Rien</a>
-      </div>
-    </div>
-    <div id="modules" class="modules-grid">
-      {% for m in modules %}
-      <label class="module-card" data-order="{{ m.order }}">
-        <input type="checkbox" value="{{ m.name }}" {% if m.default %}checked{% endif %}>
-        <div class="module-body">
-          <div class="module-top">
-            <span class="module-name">{{ m.name }}</span>
-            <span class="cat cat-{{ m.category|replace(' ','') }}">{{ m.category }}</span>
+  <div class="content">
+    <!-- ===================== Tableau de bord ===================== -->
+    <section id="view-analyse" class="view">
+
+      <!-- Vue d'ensemble : dernière analyse + historique (remplie par app.js) -->
+      <div class="overview" id="overview"></div>
+
+      <div class="layout">
+        <!-- Sélection des attaques -->
+        <div class="card attacks">
+          <div class="card-head">
+            <h2>Attaques à exécuter</h2>
+            <span class="sel-count"><b id="sel-n">0</b> sur {{ modules|length }} sélectionnées</span>
           </div>
-          <span class="module-desc">{{ m.description }}</span>
+
+          <div class="seg" role="group" aria-label="Profils d'analyse">
+            <button type="button" data-preset="full">Complète</button>
+            <button type="button" data-preset="web">Web</button>
+            <button type="button" data-preset="network">Réseau</button>
+            <button type="button" data-preset="fast">Rapide</button>
+            <button type="button" data-preset="none">Aucune</button>
+          </div>
+
+          <div class="tiles" id="modules">
+            {% for m in modules %}
+            <div class="mtile" data-cat="{{ m.category }}" data-name="{{ m.name }}" tabindex="0" role="button"
+                 aria-label="Voir le détail : {{ m.label }}">
+              <span class="mt-icon"><svg class="ico"><use href="#i-{{ m.icon }}"/></svg></span>
+              <span class="mt-label">{{ m.label }}</span>
+              <label class="mt-check" title="Inclure dans l'analyse">
+                <input type="checkbox" value="{{ m.name }}" {% if m.default %}checked{% endif %} aria-label="Inclure {{ m.label }}">
+                <span class="box"><svg class="ico"><use href="#i-check"/></svg></span>
+              </label>
+            </div>
+            {% endfor %}
+          </div>
+          <p class="tiles-hint">Cliquez sur une attaque pour voir ce qu'elle fait.</p>
+
+          <details class="advanced">
+            <summary>Options avancées</summary>
+            <div class="opt-grid">
+              <label>Port web forcé <input id="opt-port" type="number" placeholder="auto (ex. 5000)"></label>
+              <label>Plage de ports <input id="opt-ports" type="text" placeholder="1-1024"></label>
+              <label class="chk"><input id="opt-udp" type="checkbox" checked> Scan UDP</label>
+              <label class="chk"><input id="opt-time" type="checkbox" checked> SQLi temporelle (time-based)</label>
+            </div>
+          </details>
         </div>
-      </label>
-      {% endfor %}
-    </div>
 
-    <details class="advanced">
-      <summary>Options avancées</summary>
-      <div class="opt-grid">
-        <label>Port web forcé <input id="opt-port" type="number" placeholder="auto (ex. 5000)"></label>
-        <label>Plage de ports <input id="opt-ports" type="text" placeholder="1-1024"></label>
-        <label class="chk"><input id="opt-udp" type="checkbox" checked> Scan UDP</label>
-        <label class="chk"><input id="opt-time" type="checkbox" checked> SQLi time-based</label>
+        <!-- Colonne de lancement -->
+        <div class="side-col">
+          <div class="card launch">
+            <h2>Lancement</h2>
+            <label for="target" class="lbl">Cible</label>
+            <div class="input-ico">
+              <svg class="ico"><use href="#i-target"/></svg>
+              <input id="target" type="text" value="127.0.0.1" placeholder="adresse IP ou hôte" autocomplete="off" spellcheck="false">
+            </div>
+            <dl class="recap">
+              <div><dt>Attaques</dt><dd id="recap-n">0</dd></div>
+              <div><dt>Familles</dt><dd id="recap-cats">-</dd></div>
+            </dl>
+            <button id="run" class="btn-primary btn-block"><svg class="ico"><use href="#i-play"/></svg>Lancer l'analyse</button>
+            <button id="cancel" class="btn-ghost btn-block" hidden>Arrêter l'analyse</button>
+            <p class="note">N'analysez que des cibles que vous êtes autorisé à tester : la cible de lab, ou une machine à vous.</p>
+          </div>
+
+          <div class="card recent">
+            <div class="card-head">
+              <h2>Analyses récentes</h2>
+              <a href="#" data-goto="rapports">Tout voir</a>
+            </div>
+            <ul id="recent-list" class="recent-list"></ul>
+          </div>
+        </div>
       </div>
-    </details>
-  </section>
 
-  <!-- ----------- Résultats ----------- -->
-  <section class="panel results" id="results-panel" hidden>
-    <div class="scoreboard" id="scoreboard"></div>
+      <!-- ===================== Résultats ===================== -->
+      <section class="results" id="results-panel" hidden>
+        <div class="card run-card">
+          <div class="card-head">
+            <h2 id="run-title">Analyse en cours</h2>
+            <span class="run-meta" id="run-meta"></span>
+          </div>
+          <div class="progress-bar"><span id="progress"></span></div>
+          <ol class="pipeline" id="pipeline"></ol>
+        </div>
 
-    <div class="progress-wrap">
-      <div class="progress-bar"><span id="progress"></span></div>
-      <span id="progress-label" class="progress-label"></span>
+        <div class="kpi-grid" id="summary"></div>
+
+        <div class="grid-2" id="charts" hidden>
+          <div class="card">
+            <div class="card-head"><h2>Répartition par gravité</h2></div>
+            <div id="sev-chart"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Couverture OWASP Top 10 (2025)</h2><span class="run-meta" id="owasp-meta"></span></div>
+            <div id="owasp-grid" class="owasp-grid"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="tabs-row">
+            <div class="tabs">
+              <button class="tab active" data-tab="findings">Vulnérabilités</button>
+              <button class="tab" data-tab="console">Console en direct</button>
+            </div>
+            <div class="report-actions" id="report-actions" hidden>
+              <a id="open-pdf" class="btn-primary btn-sm" download><svg class="ico"><use href="#i-down"/></svg>Rapport PDF</a>
+              <a id="open-html" class="btn-ghost btn-sm" target="_blank" rel="noopener">Version web</a>
+              <a id="open-json" class="btn-ghost btn-sm" download>JSON</a>
+            </div>
+          </div>
+          <div class="filters" id="filters"></div>
+          <div id="tab-findings" class="tab-pane active"><div id="findings"></div></div>
+          <div id="tab-console" class="tab-pane"><div id="console" class="console"></div></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ===================== Rapports ===================== -->
+    <section id="view-rapports" class="view" hidden>
+      <div class="card">
+        <div class="card-head">
+          <h2>Historique des analyses</h2>
+          <span class="run-meta" id="reports-count"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="reports-table">
+            <thead>
+              <tr><th>Date</th><th>Cible</th><th>Score</th><th>Vulnérabilités</th><th>Gravité</th><th>Durée</th><th class="r">Rapport</th></tr>
+            </thead>
+            <tbody id="reports-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-hidden="true" aria-labelledby="dr-title">
+  <header class="dr-head">
+    <span class="mt-icon" id="dr-icon"></span>
+    <div class="dr-titles">
+      <h2 id="dr-title"></h2>
+      <code id="dr-name"></code>
     </div>
+    <button class="dr-close" id="dr-close" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
+  </header>
+  <div class="dr-body">
+    <dl class="dr-meta">
+      <div><dt>Famille</dt><dd id="dr-cat"></dd></div>
+      <div><dt>Effet sur la cible</dt><dd id="dr-impact"></dd></div>
+    </dl>
+    <h3>Ce que fait l'attaque</h3>
+    <p id="dr-how"></p>
+    <h3>Ce qu'elle peut détecter <span id="dr-count"></span></h3>
+    <ul class="det-list" id="dr-detects"></ul>
+  </div>
+  <footer class="dr-foot">
+    <button class="btn-primary btn-block" id="dr-toggle"></button>
+  </footer>
+</aside>
 
-    <div class="tabs">
-      <button class="tab active" data-tab="findings">Vulnérabilités</button>
-      <button class="tab" data-tab="console">Console en direct</button>
-    </div>
-
-    <div id="tab-findings" class="tab-pane active">
-      <div class="filters" id="filters"></div>
-      <div id="findings"></div>
-    </div>
-    <div id="tab-console" class="tab-pane">
-      <div id="console" class="console"></div>
-    </div>
-
-    <div class="report-actions" id="report-actions" hidden>
-      <a id="open-html" class="btn-primary" target="_blank">Ouvrir le rapport complet</a>
-      <a id="open-pdf" class="btn-ghost" target="_blank">PDF</a>
-      <a id="open-json" class="btn-ghost" target="_blank">JSON</a>
-    </div>
-  </section>
-
-  <aside class="panel reports-panel" id="reports-panel" hidden>
-    <h2>Rapports générés</h2>
-    <ul id="reports-list"></ul>
-  </aside>
-</main>
-
-<footer class="appfoot">
-  Référentiels : OWASP Top 10, CWE, STRIDE, CVSS.
-</footer>
-
-<script src="{{ url_for('static', filename='app.js') }}"></script>
+<script id="modules-data" type="application/json">{{ modules|tojson }}</script>
+<script src="{{ url_for('static', filename='app.js', v=asset_v) }}"></script>
 </body>
 </html>

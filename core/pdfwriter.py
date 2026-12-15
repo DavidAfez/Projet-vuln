@@ -26,8 +26,8 @@ MUTED = (0.42, 0.45, 0.52)
 FAINT = (0.60, 0.63, 0.70)
 LINE = (0.88, 0.90, 0.92)
 PANEL = (0.96, 0.97, 0.98)
-BAND = (0.09, 0.12, 0.20)
-ACCENT = (0.15, 0.39, 0.92)
+BAND = (0.008, 0.039, 0.098)        # encre quasi noire (#020a19)
+ACCENT = (0.0, 0.235, 0.961)        # bleu franc (#003cf5)
 GREEN = (0.03, 0.42, 0.30)
 GREEN_BG = (0.92, 0.97, 0.94)
 
@@ -52,9 +52,17 @@ _ACCENTS = dict(zip("àâäáãéèêëíìîïóòôöõúùûüçñÀÂÄÁÃ�
                     "aaaaaeeeeiiiiooooouuuucnAAAAAEEEEIIIIOOOOOUUUUCN"))
 
 
+def _dash(text: str) -> str:
+    """Remplace les tirets cadratins/demi-cadratins (—, –) par une ponctuation
+    ASCII lisible : on n'affiche jamais de trait cadratin dans le rapport."""
+    text = str(text).replace(" — ", ", ").replace(" – ", ", ")
+    text = text.replace("—", ", ").replace("–", "-")
+    return text.replace("  ", " ").replace(" ,", ",")
+
+
 def _esc(text: str) -> bytes:
     """Encode une chaîne en littéral PDF (WinAnsi + échappement \\ ( ))."""
-    raw = text.encode("cp1252", "replace")
+    raw = _dash(text).encode("cp1252", "replace")
     return raw.replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
 
 
@@ -151,8 +159,8 @@ class PDF:
             yy -= 12.5
         self.y = self.h - bh - 22
 
-    def hero(self, score, grade, level, color, chips, kpis):
-        """Panneau de synthèse : gros score à gauche, KPI à droite, puces dessous."""
+    def hero(self, score, grade, level, color, kpis):
+        """Panneau de synthèse : gros score à gauche, KPI à droite."""
         ph = 96
         self._ensure(ph)
         top = self.y
@@ -161,36 +169,33 @@ class PDF:
         # score
         self.text(self.margin + 22, top - 50, "%g" % score, 40, self.BOLD, color)
         sw = self.text_width("%g" % score, self.BOLD, 40)
-        self.text(self.margin + 26 + sw, top - 40, "/100", 12, self.HELV, MUTED)
-        self.text(self.margin + 22, top - 68, f"{grade} - {level}", 11, self.BOLD, color)
-        self.text(self.margin + 22, top - 84, "Score de risque global", 9, self.HELV, MUTED)
+        self.text(self.margin + 26 + sw, top - 40, "/100", 12, self.HELV, INK)
+        self.text(self.margin + 22, top - 68, f"{grade} . {level}", 11, self.BOLD, color)
+        self.text(self.margin + 22, top - 84, "Score de risque global", 9, self.HELV, INK)
         # KPI (à droite)
         kx = self.margin + self._usable - 300
         for i, (big, lab) in enumerate(kpis):
             x = kx + i * 100
             self.text(x, top - 40, str(big), 22, self.BOLD, INK)
             for j, l in enumerate(self.wrap(lab, self.HELV, 8, 92)):
-                self.text(x, top - 54 - j * 10, l, 8, self.HELV, MUTED)
+                self.text(x, top - 54 - j * 10, l, 8, self.HELV, INK)
         self.y = top - ph - 6
-        # puces de gravité
-        self._chips(chips)
-        self.y -= 6
 
-    def _chips(self, chips):
-        if not chips:
+    def triage(self, cells):
+        """Bandeau de triage : par gravité, un chiffre coloré + un libellé en
+        encre, sans pastille. cells : liste de (nombre, libellé, couleur)."""
+        if not cells:
             return
-        self._ensure(20)
-        self.y -= 16
-        x = self.margin
-        for label, fill in chips:
-            tw = self.text_width(label, self.BOLD, 8)
-            bw = tw + 14
-            if x + bw > self.margin + self._usable:
-                self.y -= 18
-                x = self.margin
-            self.rect(x, self.y - 3, bw, 15, fill)
-            self.text(x + 7, self.y + 1, label, 8, self.BOLD, (1, 1, 1))
-            x += bw + 6
+        self._ensure(34)
+        self.y -= 30
+        cw = self._usable / len(cells)
+        baseline = self.y
+        for i, (num, lab, col) in enumerate(cells):
+            x = self.margin + i * cw
+            self.text(x, baseline + 8, str(num), 17, self.BOLD, col)
+            self.text(x, baseline - 5, lab, 8.5, self.BOLD, INK)
+        self.line(self.margin, self.y - 12, self.margin + self._usable, self.y - 12, LINE, 0.7)
+        self.y -= 14
 
     def heading(self, s, size=13, gap=16):
         self._ensure(size + gap + 8)
@@ -231,78 +236,89 @@ class PDF:
                 self.rect(tx, self.y - 1, max(1.5, track_w * frac), h, color)
             self.text_right(self.margin + self._usable, self.y, str(val), 8.5, self.BOLD, MUTED)
 
-    def finding(self, sev_label, sev_color, title, tags, url, desc, evidence, reco):
-        """Carte de vulnérabilité : fond clair, liseré de gravité, détails."""
-        pad, bar_w = 9, 4
+    def finding(self, sev_label, sev_color, title, cvss, signals, url, desc, evidence, reco):
+        """Carte de vulnérabilité, dans l'ordre de lecture d'un analyste :
+        gravité + score, puis urgence / facilité de correction / référentiels,
+        description, REMÉDIATION mise en avant, et enfin la preuve (repliée dans
+        la version web, compacte ici)."""
+        pad, bar_w = 10, 4
         innerx = self.margin + bar_w + pad
         innerw = self._usable - bar_w - 2 * pad
 
-        # 1) pré-mesure de la hauteur totale de la carte
-        parts = []   # (type, données, hauteur)
-        def add(kind, lines, size, lead):
-            h = len(lines) * size * lead
-            parts.append((kind, lines, size, h))
-            return h
+        # 1) pré-mesure
+        parts = []
+        def add(kind, lines, size, lead, extra=0):
+            parts.append((kind, lines, size, lead))
+            return len(lines) * size * lead + extra
 
         total = pad
-        total += add("chip", [sev_label], 8, 1.0) + 4
-        total += add("title", self.wrap(title, self.BOLD, 10.5, innerw), 10.5, 1.3) + 2
-        if tags:
-            total += add("tags", self.wrap(tags, self.HELV, 8, innerw), 8, 1.35) + 1
-        if url:
-            total += add("url", self.wrap(url, self.MONO, 7.5, innerw), 7.5, 1.35) + 2
+        total += add("head", [sev_label], 8.5, 1.0, extra=6)
+        total += add("title", self.wrap(title, self.BOLD, 10.5, innerw - 54), 10.5, 1.3, extra=3)
+        if signals:
+            total += add("sig", self.wrap(signals, self.HELV, 8, innerw), 8, 1.4, extra=5)
         if desc:
-            total += add("desc", self.wrap(desc, self.HELV, 9, innerw), 9, 1.4) + 3
-        if evidence:
-            ev_lines = self.wrap(evidence, self.MONO, 7.5, innerw - 12)
-            total += add("evi", ev_lines, 7.5, 1.4) + 14
+            total += add("desc", self.wrap(desc, self.HELV, 9, innerw), 9, 1.4, extra=5)
         if reco:
-            total += add("reco", self.wrap("Recommandation : " + reco, self.HELV, 8.5, innerw - 10), 8.5, 1.4) + 10
+            total += add("reco", self.wrap(reco, self.HELV, 8.5, innerw - 16), 8.5, 1.4, extra=32)
+        proof_lines = []
+        if url:
+            proof_lines += self.wrap(url, self.MONO, 7.5, innerw - 14)
+        if evidence:
+            proof_lines += self.wrap(evidence, self.MONO, 7.5, innerw - 14)
+        if proof_lines:
+            total += add("proof", proof_lines, 7.5, 1.4, extra=30)
         total += pad
 
-        # 2) place : si ça ne tient pas et que ça peut tenir sur une page, saute
+        # 2) saut de page si nécessaire
         if self.y - total < self.margin + 28 and total < (self.h - 2 * self.margin - 40):
             self.add_page()
 
         top = self.y
         box_h = min(total, top - self.margin - 28)
-        self.rect(self.margin, top - box_h, self._usable, box_h, PANEL)
+        self.rect(self.margin, top - box_h, self._usable, box_h, (0.995, 0.996, 0.997))
         self.rect(self.margin, top - box_h, bar_w, box_h, sev_color)
 
-        # 3) dessin du contenu
+        # 3) dessin
         self.y = top - pad
-        for kind, lines, size, h in parts:
-            if kind == "chip":
-                self.y -= 11
-                tw = self.text_width(sev_label, self.BOLD, 8)
-                self.rect(innerx, self.y - 2, tw + 12, 13, sev_color)
-                self.text(innerx + 6, self.y + 1, sev_label, 8, self.BOLD, (1, 1, 1))
-                self.y -= 4
+        for kind, lines, size, lead in parts:
+            if kind == "head":
+                self.y -= 10
+                self.text(innerx, self.y, sev_label, 8.5, self.BOLD, sev_color)
+                if cvss:
+                    self.text_right(self.margin + self._usable - pad, self.y, cvss, 9, self.BOLD, INK)
+                self.y -= 6
                 continue
-            font = self.MONO if kind in ("url", "evi") else (self.BOLD if kind == "title" else self.HELV)
-            color = INK
-            if kind == "title":
-                color = INK
-            elif kind in ("tags",):
-                color = ACCENT
-            elif kind in ("url", "evi"):
-                color = MUTED
-            elif kind == "reco":
-                color = GREEN
-            lead = {"title": 1.3, "evi": 1.4}.get(kind, 1.4 if kind == "desc" else 1.35)
-            if kind == "evi":
-                eh = len(lines) * size * lead + 6
-                self.rect(innerx, self.y - eh + size, innerw, eh, (0.93, 0.94, 0.96))
-                self.y -= 3
             if kind == "reco":
-                rh = len(lines) * size * lead + 6
-                self.rect(innerx, self.y - rh + size, innerw, rh, GREEN_BG)
-                self.y -= 3
-            ix = innerx + (6 if kind in ("evi", "reco") else 0)
+                self.y -= 7                                   # espace avant le bloc
+                rh = len(lines) * size * lead + 20
+                rect_top = self.y
+                self.rect(innerx, rect_top - rh, innerw, rh, PANEL)
+                self.rect(innerx, rect_top - rh, 2.5, rh, ACCENT)   # liseré bleu
+                self.y = rect_top - 13
+                self.text(innerx + 9, self.y, "Remediation", 8, self.BOLD, ACCENT)
+                for ln in lines:
+                    self.y -= size * lead
+                    self.text(innerx + 9, self.y, ln, size, self.HELV, INK)
+                self.y = rect_top - rh - 4
+                continue
+            if kind == "proof":
+                self.y -= 9
+                self.text(innerx, self.y, "Preuve technique", 7.5, self.BOLD, MUTED)
+                self.y -= 4
+                eh = len(lines) * size * lead + 10
+                rect_top = self.y
+                self.rect(innerx, rect_top - eh, innerw, eh, (0.93, 0.94, 0.96))
+                for ln in lines:
+                    self.y -= size * lead
+                    self.text(innerx + 7, self.y, ln, size, self.MONO, MUTED)
+                self.y = rect_top - eh - 2
+                continue
+            font = self.BOLD if kind == "title" else self.HELV
+            color = INK if kind == "title" else INK
             for ln in lines:
                 self.y -= size * lead
-                self.text(ix, self.y, ln, size, font, color)
-            self.y -= 3
+                self.text(innerx, self.y, ln, size, font, color)
+            self.y -= 4
         self.y = top - box_h - 8
 
     def spacer(self, h=8):

@@ -63,6 +63,7 @@ class VulnFinding(Finding):
     dread: int = 0           # somme DREAD /50
     url: str = ""            # point d'entrée concerné
     parameter: str = ""      # paramètre concerné
+    effort: str = ""         # facilité de remédiation : "rapide" / "moderee" / "lourde"
 
 
 # --------------------------------------------------------------------------
@@ -212,6 +213,40 @@ TAXONOMY = {
 }
 
 
+# --------------------------------------------------------------------------
+# Facilité de remédiation (effort pour corriger), indépendante de la gravité.
+# On distingue l'effort du *risque* : une faille grave peut être rapide à
+# corriger (ex. fermer un port), une faille moyenne peut demander un
+# refonte (ex. logique métier). Sert à prioriser les « quick wins ».
+#   rapide  : changement de configuration, en-tête, mise à jour, drapeau
+#   moderee : correctif de code ciblé (requête paramétrée, encodage, hachage)
+#   lourde  : refonte de conception / d'architecture
+# --------------------------------------------------------------------------
+REMEDIATION_EFFORT = {
+    # rapide : config / flag / fermeture / mise à jour
+    "missing_header": "rapide", "missing_csp": "rapide", "info_disclosure": "rapide",
+    "directory_listing": "rapide", "trace_enabled": "rapide", "no_https": "rapide",
+    "weak_tls": "rapide", "cors": "rapide", "insecure_cookie": "rapide",
+    "default_credentials": "rapide", "debug_enabled": "rapide", "sensitive_file": "rapide",
+    "missing_sri": "rapide", "no_alerting": "rapide", "risky_port": "rapide",
+    "cleartext_protocol": "rapide", "default_service": "rapide", "open_redirect": "rapide",
+    "no_csrf_login": "rapide", "jwt_none": "rapide", "unsafe_http_method": "rapide",
+    "verbose_error": "rapide", "outdated_component": "rapide", "vulnerable_component": "rapide",
+    # moderee : correctif de code ciblé
+    "sqli": "moderee", "sqli_auth_bypass": "moderee", "xss_reflected": "moderee",
+    "xss_stored": "moderee", "cmd_injection": "moderee", "ssti": "moderee",
+    "path_traversal": "moderee", "xxe": "moderee", "idor": "moderee",
+    "missing_auth": "moderee", "privesc_cookie": "moderee", "ssrf": "moderee",
+    "csrf": "moderee", "weak_hash": "moderee", "jwt_weak_secret": "moderee",
+    "predictable_session": "moderee", "weak_credentials": "moderee", "no_rate_limit": "moderee",
+    "user_enumeration": "moderee", "session_fixation": "moderee", "unsigned_data": "moderee",
+    "cleartext_secret": "moderee", "unhandled_exception": "moderee", "fail_open": "moderee",
+    "dos_flood": "moderee", "dos_slowloris": "moderee",
+    # lourde : refonte de conception
+    "business_logic": "lourde",
+}
+
+
 def _dread_sum(d):
     return sum(d) if d else 0
 
@@ -237,6 +272,7 @@ def vuln(vuln_id: str, title: str, description: str = "", evidence: str = "",
         dread=_dread_sum(dread),
         url=url,
         parameter=parameter,
+        effort=REMEDIATION_EFFORT.get(vuln_id, "moderee"),
     )
 
 

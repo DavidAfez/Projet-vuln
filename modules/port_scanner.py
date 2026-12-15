@@ -73,7 +73,7 @@ UDP_PROBES = {53: ("DNS", DNS_QUERY), 5300: ("DNS-alt", DNS_QUERY), 5353: ("mDNS
 
 class PortScanner(AttackModule):
     name = "port_scanner"
-    description = "Scan de ports TCP/UDP + détection de version et CVE (sockets bruts, sans nmap)"
+    description = "Ports TCP/UDP, versions et CVE (sans nmap)"
     order = 10
     category = "Réseau"
     options_schema = [

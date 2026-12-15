@@ -36,7 +36,7 @@ ADMIN_PATHS = ["/admin", "/dashboard", "/administrator", "/users", "/api/users",
 
 class AuthChain(AttackModule):
     name = "auth_chain"
-    description = "Enchaînement : se connecte avec les identifiants trouvés et attaque la zone protégée (post-exploitation)"
+    description = "Rejoue les identifiants trouvés sur la zone protégée"
     order = 70
     category = "Enchaînement"
 

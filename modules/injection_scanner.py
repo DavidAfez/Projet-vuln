@@ -61,7 +61,7 @@ def _strip(html):
 
 class InjectionScanner(AttackModule):
     name = "injection_scanner"
-    description = "Injections : SQLi (error/boolean/UNION/time + extraction), XSS réfléchi/stocké, commande OS, SSTI, path traversal, XXE"
+    description = "SQLi, XSS, commande OS, SSTI, path traversal, XXE"
     order = 40
     category = "Web - OWASP"
     options_schema = [

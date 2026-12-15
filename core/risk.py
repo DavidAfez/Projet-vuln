@@ -31,11 +31,11 @@ SEV_PROBA = {"critical": 0.55, "high": 0.30, "medium": 0.10, "low": 0.03, "info"
 SEV_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
 
 GRADES = [  # (seuil max, note, niveau, couleur)
-    (10, "A", "Faible", "#16a34a"),
-    (30, "B", "Modéré", "#65a30d"),
-    (55, "C", "Élevé", "#d97706"),
-    (80, "D", "Très élevé", "#dc2626"),
-    (101, "E", "Critique", "#7f1d1d"),
+    (10, "A", "Faible", "#2b8a4f"),
+    (30, "B", "Modéré", "#556575"),
+    (55, "C", "Élevé", "#e8a20c"),
+    (80, "D", "Très élevé", "#f0661a"),
+    (101, "E", "Critique", "#dd0735"),
 ]
 
 

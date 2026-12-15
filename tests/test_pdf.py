@@ -57,10 +57,15 @@ def test_accents_ne_plantent_pas():
 
 
 def test_passage_multipage():
-    une_page = report.render_pdf(_scan_data(1))
-    plusieurs = report.render_pdf(_scan_data(60))
-    assert une_page.count(b"/Type /Page /Parent") == 1
-    assert plusieurs.count(b"/Type /Page /Parent") > 1
+    # On teste la pagination par sa propriété : plus de findings => strictement
+    # plus de pages (sans figer un nombre de pages lié à la densité de la mise
+    # en page, qui peut évoluer avec le design du rapport).
+    peu = report.render_pdf(_scan_data(1))
+    beaucoup = report.render_pdf(_scan_data(60))
+    n_peu = peu.count(b"/Type /Page /Parent")
+    n_beaucoup = beaucoup.count(b"/Type /Page /Parent")
+    assert n_peu >= 1
+    assert n_beaucoup > n_peu
 
 
 def test_aucune_vulnerabilite():
